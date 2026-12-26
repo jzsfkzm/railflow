@@ -59,14 +59,24 @@ try{
     }
     const gaze=svg.querySelector('[data-gaze]').transform.baseVal.getItem(0).matrix
     check({x:gaze.e,y:gaze.f},'head')
+    if(!top){
+     const depth=side=>dir*scene.getObjectByName(side+'-shoulder').position.z
+     const near=depth('lead')>depth('rear')?'lead':'rear'
+     const order=[...svg.querySelectorAll('[data-arm-side],[data-body]')]
+      .map(node=>node.dataset.armSide||'body')
+     if(order.join()!==[near==='lead'?'rear':'lead','body',near].join())
+      throw Error('Side view arm depth differs from the rider')
+    }
     for(const [i,side] of ['rear-','lead-'].entries()){
      check(ends('[data-hips]')[i],side+'thigh')
      check(ends('[data-shoulders]')[i],side+'shoulder')
      check(ends('[data-thigh]',i)[1],side+'thigh')
      check(ends('[data-shin]',i)[1],side+'knee')
      check(ends('[data-shin]',i)[0],side+'foot')
-     check(ends('[data-arm]',i)[1],side+'hand')
-     const elbow=svg.querySelectorAll('[data-elbow]')[i]
+     const group='[data-arm-side="'+side.slice(0,-1)+'"]'
+     check(ends(group+' [data-arm]')[0],side+'shoulder')
+     check(ends(group+' [data-arm]')[1],side+'hand')
+     const elbow=svg.querySelector(group+' [data-elbow]')
      check({x:elbow.cx.baseVal.value,y:elbow.cy.baseVal.value},side+'elbow')
     }
    }

@@ -13,7 +13,7 @@ function diagram(svg,top,deckPoint){
    <path data-thigh stroke="currentColor" stroke-width="8"/>
    <circle data-knee r="3.5" fill="currentColor" stroke="#f4fbfb" stroke-width="1.25"/>
  </g>`
- const arm=`<g stroke="#186859" stroke-width="4.5">
+ const arm=side=>`<g data-arm-side="${side}" stroke="#186859" stroke-width="4.5">
    <path data-arm/><circle data-elbow r="2.4" fill="#87dbc4" stroke-width="1.4"/>
    <path data-hand stroke-width="5.5"/>
  </g>`
@@ -22,7 +22,7 @@ function diagram(svg,top,deckPoint){
   <path id="${top?'stringer':'sideStringer'}" stroke="#538c89" stroke-width="1.2"/>
   <path data-pad fill="#88a8ac"/>
   <path data-body fill="#163642" stroke="#163642" stroke-width="6"/>
-  ${arm}${arm}${limb('rear')}${limb('lead')}
+  ${arm('rear')}${arm('lead')}${limb('rear')}${limb('lead')}
   <path data-shoulders stroke="#173644" stroke-width="7"/>
   <path data-shoulders stroke="#68d5bb" stroke-width="4"/>
   <path data-hips stroke="#173644" stroke-width="6"/>
@@ -38,7 +38,8 @@ function diagram(svg,top,deckPoint){
  const shoulders=parts('shoulders'),hips=parts('hips')
  const feet=parts('foot'),shins=parts('shin'),thighs=parts('thigh'),knees=parts('knee')
  const arms=parts('arm'),elbows=parts('elbow'),hands=parts('hand')
- let direction
+ const armGroups=parts('arm-side')
+ let direction,nearArm
  const project=v=>[100+direction*76*v.x,top?94+direction*76*v.z:136-76*v.y]
  const path=(node,points,close=false)=>node.setAttribute('d','M'+points.map(project).join(' L')+(close?' Z':''))
  function dot(node,v){
@@ -62,6 +63,19 @@ function diagram(svg,top,deckPoint){
   }
   const upper=sides.map(s=>s.shoulder.position)
   const lower=sides.map(s=>s.thigh.position)
+  if(!top){
+   // The side view looks along the deck's Z axis. Move the entire arm,
+   // including its elbow and hand, when the shoulders turn past each other.
+   const near=dir*(upper[1].z-upper[0].z)>0?1:0
+   if(near!==nearArm){
+    const front=armGroups[near],back=armGroups[1-near]
+    svg.insertBefore(back,torso)
+    svg.insertBefore(front,shoulders[0])
+    back.setAttribute('stroke','#517d80')
+    front.setAttribute('stroke','#186859')
+    nearArm=near
+   }
+  }
   path(torso,[...upper,lower[1],lower[0]],true)
   for(const node of shoulders)path(node,upper)
   for(const node of hips)path(node,lower)
