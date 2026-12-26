@@ -1,54 +1,65 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {height, pocketGap, profile, stations} from './wave-profile.js'
-import {rideLine, railLoad, rideStance} from './line.js'
+import {poolSurface,ridingFrame,boardPose,waterGeometry} from './pool.js'
+import {inner,outer,lastFrame} from './wavemaker.js'
+import {rideLine,railLoad,rideStance} from './line.js'
 
-function section(x,behind,time){
- const fields=Array.from({length:4},()=>new Float64Array(stations.length))
- profile(x,behind,time,...fields)
- const [z,y,foam,shadow]=fields
- return {y,z,foam,shadow}
-}
+const height=poolSurface()
 
-test('Both directions stay on the unbroken face and below its crest',()=>{
- for(const dir of [-1,1]){
-  for(let i=0;i<800;i++){
-   const u=i/40,time=Math.PI*u
-   const {along,across}=rideLine(u)
-   const x=dir*along
-   const {y,z,foam}=section(x,-pocketGap(time),time)
-   assert.deepEqual([...z],stations)
-   const j=z.findIndex(v=>v>=across)
-   const f=(across-z[j-1])/(z[j]-z[j-1])
-   const surface=y[j-1]+f*(y[j]-y[j-1])
-   assert.ok(Math.abs(surface-height(x,across,time))<.035)
-   assert.ok(Math.max(...y)-surface>.22)
-   assert.ok(foam[j]<.01)
+test('The piston launches a pulse that reaches the outside wall later',()=>{
+ const peakAt=r=>{
+  let peak=-Infinity,at
+  for(let i=0;i<720;i++){
+   const h=height(1.05-i*Math.PI/360,r)
+   if(h>peak){peak=h;at=i}
   }
+  return {peak,at}
+ }
+ const near=peakAt(inner+5),mid=peakAt(inner+12),wall=peakAt(outer)
+ assert.ok(near.peak>1.5 && wall.peak>.2)
+ assert.ok(near.at<mid.at && mid.at<wall.at)
+ for(let r=inner;r<=outer;r+=.25){
+  assert.ok(Math.abs(height(-1e-6,r)-height(1e-6,r))<.001)
  }
 })
 
-test('A steep exposed wall continues behind the overturning lip',()=>{
- for(let i=0;i<100;i++){
-  const x=i*.79,time=i*.33
-  const lip=section(x,2.4,time)
-  assert.ok(lip.z.some((v,j)=>v<lip.z[j-1]))
-  assert.ok(Math.max(...lip.shadow)>.7)
-  for(const behind of [5.5,9,16]){
-   const {y,z,foam}=section(x,behind,time)
-   assert.ok(z.every((v,j)=>!j || v>z[j-1]))
-   const peak=Math.max(...y)
-   assert.ok(peak>2.3)
-   const start=y.indexOf(peak)
-   const upper=y.findIndex((v,j)=>j>start && v<2.1)
-   // The roller can splash up the bottom half. The upper face stays clear.
-   const foot=y.findIndex((v,j)=>j>upper && v<peak*.5)
-   assert.ok(upper>start && foot>upper)
-   assert.ok(z[foot]-z[upper]<1.4)
-   assert.ok(foam.slice(upper,foot).every(v=>v<.35))
-   assert.ok(foam.filter((v,j)=>v>.65 && j>=foot).length>=4)
+test('Surface and board both follow the solver, including a flat tank',()=>{
+ const still=poolSurface(Array.from({length:lastFrame+1},()=>[200,200]))
+ const mesh=waterGeometry(still)
+ assert.equal(mesh.attributes.position.getY(3456),0)
+ for(const dir of [-1,1]){
+  const trough=ridingFrame(height,.5,dir),crest=ridingFrame(height,1.5,dir)
+  assert.ok(crest.p.y-trough.p.y>1.25)
+  for(let i=0;i<=200;i++){
+   const t=i/100
+   const frame=ridingFrame(height,t,dir)
+   const {position,rotation}=boardPose(frame,t,dir,1)
+   assert.ok(Math.abs(position.y-frame.elevation(position.x,position.z))<.07)
+   assert.ok(Math.abs(rotation.length()-1)<1e-6)
+   assert.ok(frame.p.z>inner+3 && frame.p.z<outer-3)
+   const flat=ridingFrame(still,t,dir)
+   assert.equal(flat.p.y,0)
+   assert.equal(flat.normal.y,1)
   }
  }
+ mesh.dispose()
+})
+
+test('The rider and the rendered water agree through a full lap in either direction',()=>{
+ const mesh=waterGeometry(height)
+ const {widthSegments:n,heightSegments:m}=mesh.parameters
+ for(const dir of [-1,1]){
+  for(let i=0;i<=n;i+=3){
+   for(let j=0;j<=m;j+=8){
+    const index=j*(n+1)+i
+    const points=mesh.attributes.position
+    const x=dir*points.getX(index),z=points.getZ(index)
+    const {elevation}=ridingFrame(height,i/n*40,dir)
+    assert.ok(Math.abs(elevation(x,z)-points.getY(index))<.001)
+   }
+  }
+ }
+ mesh.dispose()
 })
 
 test('The rail releases before redirecting, and repeated turns join smoothly',()=>{

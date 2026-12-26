@@ -1,4 +1,4 @@
-for view in Chase Side Coast Above; do
+for view in Chase Side Deck Above Arena; do
  case "$view" in
  Side) x=190;;
  Above) x=263;;

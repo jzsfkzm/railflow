@@ -1,30 +1,25 @@
-import {readFileSync} from 'node:fs'
 import * as T from 'three'
-import {rideLine,railLoad,rideStance} from './line.js'
-import {height,createOcean} from './ocean.js'
-const V=(...a)=>new T.Vector3(...a),board=new T.Group()
-const scene=new T.Scene(),update=createOcean(scene,{uniforms:{clock:{value:0}}})
-const sea=scene.children[0]
-const source=readFileSync('ride.js','utf8')
-const pose=eval('((dir,u,time)=>{'+source.slice(source.indexOf('function path('),source.indexOf('// Reconstruct'))+source.slice(source.indexOf(' const p=path(u,dir,time),forward'),source.indexOf(' const counter='))+'\nreturn {p,forward}})')
-const mounts={chase:[-4.25,1.82],coast:[4.2,2.38,-1.85]}
-const result=Object.fromEntries(Object.keys(mounts).map(k=>[k,[0,0,0,0]]))
+import {poolSurface,ridingFrame,boardPose} from './pool.js'
+
+const height=poolSurface()
 const samples=Number(process.argv[2]||100)
+const hits={chase:0,deck:0}
 for(const dir of [-1,1])for(let i=0;i<samples;i++){
- const u=i*.051,time=u*Math.PI
- const {p,forward}=pose(dir,u,time)
- update(p,forward,time,dir)
- sea.updateMatrixWorld()
- for(const [name,[x,y,z]] of Object.entries(mounts)){
-  const from=z?p.clone().add(V(x*dir,y,z)):board.localToWorld(V(x,y,0))
-  for(const [index,[a,b]] of [[-1,.13],[-.4,.15],[0,.7],[1,.23]].entries()){
-   const ray=board.localToWorld(V(a,b,0)).sub(from)
-   const hit=new T.Raycaster(from,ray.clone().normalize(),0,ray.length()-.13).intersectObject(sea)[0]
-   if(hit){
-    const hits=++result[name][index]
-    if(hits<=1)console.log(dir,u,name,index,hit.distance)
+ const u=2*i/samples,frame=ridingFrame(height,u,dir)
+ const {position,rotation}=boardPose(frame,u,dir,1)
+ const world=(x,y)=>new T.Vector3(x,y,0).applyQuaternion(rotation).add(position)
+ const cameras={chase:world(-3.85,1.97),deck:frame.p.clone().add(new T.Vector3(-6*dir,3.3,14))}
+ for(const [name,eye] of Object.entries(cameras)){
+  for(const [x,y] of [[-.4,.15],[0,.7],[.45,.15]]){
+   const target=world(x,y)
+   for(let j=0;j<100;j++){
+    const point=eye.clone().lerp(target,j/100)
+    if(point.y<frame.elevation(point.x,point.z)){
+     hits[name]++
+     break
+    }
    }
   }
  }
 }
-console.log(result)
+console.log(hits)

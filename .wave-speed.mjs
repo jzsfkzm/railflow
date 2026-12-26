@@ -7,7 +7,7 @@ try{
  await p.goto('http://localhost:5173')
  await p.click('[data-speed="1"]')
  console.log(await p.evaluate(async()=>{
-  const canvas=document.querySelector('#ocean')
+  const canvas=document.querySelector('#pool')
   const times=[]
   const start=performance.now()
   let prev=start

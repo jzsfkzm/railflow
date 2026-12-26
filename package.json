@@ -4,6 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
+    "simulate:pool": "node scripts/simulate-pool.mjs",
     "test": "node --test wave.test.mjs",
     "dev": "vite",
     "build": "vite build"
@@ -17,7 +18,8 @@
     "@mediapipe/tasks-vision": "^1.5.0",
     "lucide": "^1.95.0",
     "playwright": "^1.66.1",
-    "three": "^0.188.0",
+    "three": "0.184.0",
+    "threejs-particle-fluids": "0.2.0",
     "vite": "^6.4.6"
   }
 }

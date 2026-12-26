@@ -1,9 +1,7 @@
-import {daylight} from './daylight.js'
-import {coast} from './coast.js'
-import {createOcean,height,sprayLayer} from './ocean.js'
-import {riderPose} from './rider.js'
+import {arena} from './arena.js'
+import {poolWater} from './pool-water.js'
+import {ridingFrame,boardPose} from './pool.js'
 import {createDiagrams} from './orientation.js'
-import {rideLine,railLoad,rideStance} from './line.js'
 import * as T from 'three'
 const V=(...a)=>new T.Vector3(...a)
 const {PI,sin,cos}=Math
@@ -13,33 +11,29 @@ const renderer=new T.WebGLRenderer({antialias:true})
 renderer.toneMapping=T.ACESFilmicToneMapping
 renderer.toneMappingExposure=1.05
 const surface=renderer.domElement
-surface.id='ocean'
+surface.id='pool'
+// Let the live camera layout hide this canvas, including letterboxed areas.
+surface.style.removeProperty('display')
 document.querySelector('#stage').prepend(surface)
-scene.background=new T.Color(0x9fcddd)
-scene.fog=new T.FogExp2(0xb6d8e6,.016)
-const fill=new T.HemisphereLight()
-scene.add(fill)
-const sun=new T.DirectionalLight(0xffedc4,3.35)
-sun.position.set(-5,9,4)
-scene.add(sun)
-export const cameras=['Chase','Side','Above','Coast','Shore']
+scene.background=new T.Color(0xcbe5ee)
+scene.fog=new T.FogExp2(0xc6dce1,.008)
+scene.add(new T.HemisphereLight(0xebf8ff,0xa0c9d5,1.98))
+const sun=new T.DirectionalLight(0xffefd7,2.25)
+sun.target.position.set(0,0,33)
+sun.position.set(-5,9,37)
+sun.castShadow=true
+Object.assign(sun.shadow.camera,{left:-4,right:4,bottom:-4,top:4,near:1,far:23})
+sun.shadow.mapSize.set(1024,1024)
+sun.shadow.normalBias=.012
+sun.shadow.bias=-.0003
+renderer.shadowMap.enabled=true
+renderer.shadowMap.type=T.PCFShadowMap
+scene.add(sun,sun.target)
+export const cameras=['Chase','Side','Above','Deck','Arena']
 export let sceneryVersion=0
-const lighting=daylight(scene,sun,fill)
-const textures=new T.TextureLoader()
-const loaded=()=>sceneryVersion++
-const seaFields=textures.load('/coast/sea.png',loaded)
-seaFields.wrapS=seaFields.wrapT=T.RepeatWrapping
-lighting.uniforms.fields={value:seaFields}
-lighting.uniforms.clock={value:0}
-const palms=textures.load('/coast/palms.webp',loaded)
-palms.colorSpace=T.SRGBColorSpace
-palms.anisotropy=4
-const updateCoast=coast(scene,sun,renderer,lighting,palms)
-// Shore camera - standing on the beach looking out at the ocean
-const shore=new T.PerspectiveCamera(50,1,.05,300)
-shore.position.set(0,3.5,38)
-shore.lookAt(0,1,-10)
-scene.add(shore)
+const {hall,advance}=arena()
+scene.add(hall)
+const pool=poolWater(scene,renderer,()=>sceneryVersion++)
 function mesh(parent,geometry,color,roughness=.68){
  const obj=new T.Mesh(geometry,new T.MeshStandardMaterial({color,roughness,side:T.DoubleSide}))
  obj.castShadow=obj.receiveShadow=true
@@ -47,20 +41,14 @@ function mesh(parent,geometry,color,roughness=.68){
  return obj
 }
 const board=new T.Group()
-board.visible=true
-scene.add(board)
-
-// Water surface Object3D - keeps the board floating on the wave
 const waterSurface=new T.Object3D()
 waterSurface.name='water-surface'
 scene.add(waterSurface)
-// Reparent board to water surface - board floats on water
 waterSurface.add(board)
-board.position.set(0,0,0)
 // Fixed mount in board space. Both ends are on the stringer's plane
 // (local Z = 0), so pitch, yaw and roll are inherited without any lag.
 const chase=new T.PerspectiveCamera(53,1,.05,300)
-chase.position.set(-4.25,2.4,0)
+chase.position.set(-3.85,1.97,0)
 chase.lookAt(0,.9,0)
 board.add(chase)
 const sphere=new T.SphereGeometry(1,20,14), cylinder=new T.CylinderGeometry(1,1,1,14)
@@ -247,7 +235,7 @@ plug.position.copy(deckPoint(3,6))
 const cordPath=new T.CatmullRomCurve3([V(),V(1,0,0)])
 const cord=mesh(board,new T.TubeGeometry(cordPath,48,.009,6,false),0xff6524)
 cord.material.emissive.setHex(0x682000)
-function leash(time,face){
+function leash(time,face,elevation){
  const rear=sides[0]
  const ankle=rear.foot.position
  const shin=rear.knee.position.clone().sub(ankle).normalize()
@@ -255,7 +243,7 @@ function leash(time,face){
  cuff(band.clone().addScaledVector(shin,-.034),band.clone().addScaledVector(shin,.034))
  const trail=(x,z)=>{
   const world=board.localToWorld(V(x,0,z))
-  world.y=height(world.x,world.z,time)+.027
+  world.y=elevation(world.x,world.z)+.027
   return board.worldToLocal(world)
  }
  const swing=.085*sin(4*time)+.035*sin(9*time)
@@ -274,66 +262,18 @@ function leash(time,face){
  cord.geometry.dispose()
  cord.geometry=new T.TubeGeometry(cordPath,48,.009,6,false)
 }
-const updateSea=createOcean(scene,lighting)
-const railSpray=[sprayLayer(scene,205,.19,.30,11000),sprayLayer(scene,420,.063,.43,12000),
-                 sprayLayer(scene,580,.027,.61,14000)]
-function path(u,dir,time){
- const {along,across:z}=rideLine(u)
- const x=dir*along
- return V(x,height(x,z,time)+.041,z)
-}
-// Reconstruct each droplet at its time of release. The board moves on
-// while the plume fans out on the outside of the arc, above the old rail.
-function wake(u,dir,time){
- for(const {points,seeds} of railSpray){
-  for(let i=0;i<points.count;i++){
-   const [start,speed,spread,side]=seeds[i]
-   const age=(start+u*(5+speed))%1
-   const release=u-age*.185
-   const load=railLoad(release)
-   const top=Math.max(0,-load)**2
-   const fan=.25*load-.76*top
-   const from=rideLine(release),prev=rideLine(release-.002)
-   const dx=from.along-prev.along,dz=from.across-prev.across
-   const length=Math.hypot(dx,dz)
-   const back=.52+.44*side+age*(.16+.39*spread)
-   const out=(side-.5)*(.46+.34*age)+fan*age*(.61+speed)
-   const x=dir*(from.along-(back*dx+out*dz)/length)
-   const z=from.across+(out*dx-back*dz)/length
-   const lift=4*age*(1-age)*(.05+.095*Math.abs(load)+top*1.04)*speed
-   points.setXYZ(i,x,height(x,z,time)+lift+.025-.064*age,z)
-  }
-  points.needsUpdate=true
- }
-}
-export function ride(ctx,w,h,u,pose,view,minute){
- lighting.update(minute,pose.nose)
+export function ride(ctx,w,h,u,pose,view){
  if(surface.width!==Math.round(w*1.5)||surface.height!==Math.round(h*1.5))renderer.setSize(Math.round(w*1.5),Math.round(h*1.5),false)
  const {nose:dir,face}=pose,time=PI*u
- const p=path(u,dir,time),forward=path(u+.002,dir,time).sub(path(u-.002,dir,time)).normalize()
- const slopeX=height(p.x-.02,p.z,time)-height(p.x+.02,p.z,time)
- const slopeZ=height(p.x,p.z-.02,time)-height(p.x,p.z+.02,time)
- const normal=V(slopeX,.04,slopeZ).normalize()
- const across=forward.clone().cross(normal).normalize()
- 
- // Position the water surface at the wave height - board floats on it
- waterSurface.position.set(p.x, height(p.x,p.z,time), p.z)
- // Orient water surface to wave normal (buoyancy)
- waterSurface.quaternion.setFromRotationMatrix(
-   new T.Matrix4().makeBasis(forward, normal, across)
- )
- 
- // Board is child of water - inherits position and orientation
- // Board local rotation for rail engagement
- const {descent:drop}=rideStance(u)
- const load=railLoad(u)
- board.rotation.set(-dir*(.44-.345*drop)*load, 0, 0)
- // Get board's world quaternion (includes water surface orientation)
- board.updateWorldMatrix(true, false)
- const counter=board.getWorldQuaternion(new T.Quaternion()).invert()
- const vertical=V(0,1,0).applyQuaternion(counter)
- const aim=path(u+.66,dir,time).sub(p).applyQuaternion(counter)
- const body=riderPose(u,dir,face,vertical,aim)
+ const frame=ridingFrame(pool.height,u,dir)
+ const {p,angle,elevation}=frame
+ // Work in the moving paddle's frame so the sampled mesh stays on the GPU.
+ advance(angle,dir)
+ pool.update(frame,dir)
+ const {position,surfaceRotation,roll,vertical,body}=boardPose(frame,u,dir,face)
+ waterSurface.position.copy(position)
+ waterSurface.quaternion.copy(surfaceRotation)
+ board.rotation.set(roll,0,0)
  const {hip,neck,hipAxis,shoulderAxis,torsoUp,headUp,right,pitch}=body
  fitSuit(hip,neck,hipAxis,shoulderAxis,torsoUp,face)
  head.position.copy(body.head)
@@ -356,27 +296,24 @@ export function ride(ctx,w,h,u,pose,view,minute){
   fitSegment(s.upper,shoulder,elbow)
   fitSegment(s.fore,elbow,hand)
  }
- leash(time,face)
- updateSea(p,forward,time,dir);wake(u,dir,time)
- 
- // Camera selection
- const camera=view==='Chase'?chase:view==='Shore'?shore:overview
+ leash(time,face,elevation)
+ const camera=view==='Chase'?chase:overview
  camera.aspect=w/h
  if(camera===overview){
-  const above=view==='Above',landward=view==='Coast'
-  const distance=Math.max(1,(above?1.33:1.26)/camera.aspect)
-  camera.fov=above?43:landward?51:46
-  // Follow the changing heading smoothly and leave room for the breaking wall.
+  const above=view==='Above',deck=view==='Deck',wide=view==='Arena'
+  const distance=Math.max(1,1.24/camera.aspect)
+  camera.fov=above?43:wide?60:46
   const sideAngle=.36-.52*cos(time+.21)
-  const eye=above?V(0,5.25,.25):landward?V(4.2*dir,2.38,-1.85):V(5.85*dir*sin(sideAngle),1.87,5.85*cos(sideAngle))
-  camera.position.copy(p).addScaledVector(eye,distance)
+  const eye=above?V(0,5.25,.25):deck?V(-6*dir,3.3,14):
+   wide?V(10*dir,10,12):V(5.85*dir*sin(sideAngle),1.87,5.85*cos(sideAngle))
+  camera.position.copy(p).addScaledVector(eye,deck||wide?1:distance)
+  if(deck)camera.fov=17*distance
   const target=p.clone()
-  if(!above&&!landward)target.x-=dir*(.73+.54*Math.max(0,1.45-camera.aspect))
-  target.y+=landward?1.18:.62
+  if(!above&&!deck&&!wide)target.x-=dir*(.73+.54*Math.max(0,1.45-camera.aspect))
+  target.y+=wide?.1:.62
   camera.lookAt(target)
  }
  camera.updateProjectionMatrix()
- updateCoast(p,camera)
  renderer.render(scene,camera)
  drawDiagrams(dir,head,sides)
  ctx.clearRect(0,0,w,h)

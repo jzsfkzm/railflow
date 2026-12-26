@@ -26,7 +26,7 @@
 #rotation svg,#sideView svg{display:block;width:100%;max-width:232px;height:auto;margin:0 auto}
 .live #rotation,.live #sideView{display:none}
 @media(max-width:600px){#rotation,#sideView{padding:7px 10px}}
-.live #ocean,.live #view{display:none}
+.live #pool,.live #view{display:none}
 #view{font-size:13px;padding:8px 13px}
 header{position:relative}
 main{width:93%;max-width:1540px;margin:24px auto}

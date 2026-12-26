@@ -1,4 +1,4 @@
-// Rebuild the packed, seamless ocean fields with node scripts/sea-texture.mjs.
+// Rebuild the packed, seamless water fields with node scripts/sea-texture.mjs.
 // FFTs aren't needed at runtime. Integer wave numbers wrap exactly, and
 // hardware mipmaps filter short waves and bubble edges at grazing angles.
 import {execFileSync} from 'node:child_process'
@@ -48,4 +48,4 @@ for(let j=0;j<size;j++)for(let i=0;i<size;i++){
  }
  bytes[k*4+3]=32+223*Math.exp(-6*(Math.sqrt(second)-Math.sqrt(first)))
 }
-execFileSync('ffmpeg',['-loglevel','error','-y','-f','rawvideo','-pix_fmt','rgba','-s',size+'x'+size,'-i','-','-frames:v','1','public/coast/sea.png'],{input:bytes})
+execFileSync('ffmpeg',['-loglevel','error','-y','-f','rawvideo','-pix_fmt','rgba','-s',size+'x'+size,'-i','-','-frames:v','1','public/water.png'],{input:bytes})

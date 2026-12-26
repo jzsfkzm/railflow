@@ -10,9 +10,10 @@ try{
   if(message.type()==='error' && /WebGL|shader/i.test(message.text()))errors.push(message.text())
  })
  await page.addInitScript(()=>{
+  window.scenes=[]
   window.__THREE_DEVTOOLS__=new EventTarget()
   window.__THREE_DEVTOOLS__.addEventListener('observe',({detail})=>{
-   if(detail.isScene)window.testScene=detail
+   if(detail.isScene)window.scenes.push(detail)
   })
   const NativeAudio=window.Audio
   window.Audio=class extends NativeAudio {
@@ -33,7 +34,7 @@ try{
  // no test-only data or alternate animation path in the application.
  const checkPose=async left=>{
   const result=await page.evaluate(dir=>{
-   const scene=window.testScene
+   const scene=window.scenes.find(s=>s.getObjectByName('head'))
    const camera=scene.getObjectByProperty('isPerspectiveCamera',true)
    const board=camera.parent
    if(camera.position.y>2 || camera.position.y<1.4)throw Error('Chase must stay low above the tail')
@@ -104,7 +105,7 @@ try{
    assert.doesNotMatch(await page.innerText('.metrics'),/NaN|—/)
   }
  }
- for(const name of ['Side','Above','Coast','Chase']){
+ for(const name of ['Side','Above','Deck','Arena','Chase']){
   await page.click('#view')
   assert.match(await page.innerText('#view'),new RegExp(name))
  }

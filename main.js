@@ -1,4 +1,3 @@
-import {localMinute} from './daylight.js'
 import {rideLine,run,railLoad} from './line.js'
 import {ride,cameras,sceneryVersion} from './ride.js'
 
@@ -231,14 +230,14 @@ $('#view').onclick=e=>{
  view=(view+1)%cameras.length
  e.currentTarget.textContent=cameras[view]+' ↻'
 }
-function demo(w,h,minute){
+function demo(w,h){
  course(t/16000)
  select(Math.floor(t/4000));const elapsed=t+(down?16000:0)
  $('#timeline').value=elapsed
  $('#time').textContent='0:'+String(Math.floor(elapsed/(4000*rate))).padStart(2,'0')
  $('#duration').textContent='0:'+String(8/rate).padStart(2,'0')
  const pose={nose:leftWave?1:-1,face:goofy?-1:1}
- metrics(ride(ctx,w,h,completedPairs*2+(down?1:0)+t/16000,pose,cameras[view],minute))
+ metrics(ride(ctx,w,h,completedPairs*2+(down?1:0)+t/16000,pose,cameras[view]))
 }
 function feedback(msg){$('#feedback').textContent=msg}
 let nextDetection=0,baseline=null,lastSeen=0
@@ -300,12 +299,11 @@ function frame(now){
      if(!down)alternateWave()
    }
  }
- const minute=localMinute()
- const key=[w,h,t,goofy,leftWave,down,view,completedPairs,minute,rate,sceneryVersion].join()
+ const key=[w,h,t,goofy,leftWave,down,view,completedPairs,rate,sceneryVersion].join()
  if(key!==lastDemo){
  lastDemo=key
  $('#badge').hidden=true
- demo(w,h,minute)
+ demo(w,h)
  }
  }
  prev=now;requestAnimationFrame(frame)
@@ -314,7 +312,7 @@ syncPreferences();resetLesson();controls();announceTurn();requestAnimationFrame(
 const dialog=$('dialog')
 function show(title,html){$('#content').innerHTML='<h2>'+title+'</h2>'+html;dialog.showModal()}
 $('#close').onclick=()=>dialog.close()
-$('#settings').onclick=()=>show('Practice setup','<p>Set your camera at hip height, facing your chest. Leave room to stretch both arms out. Your video stays on this device.</p><p>Regular means left foot forward. Goofy means right foot forward. The board points down the line. Changing stance turns the rider around. The two checkerboard views keep the deck fixed. Mint marks the shoulders, gold marks the hips, and the head arrow shows where she looks. The dark leg leads and the lighter leg trails. Left and right are fixed at takeoff, looking down the wave. From shore, the surfer’s right appears on the left of the screen. Regular on a right or goofy on a left faces the wave (frontside). The other combinations are backside.</p><p>Angles are 2D estimates. Knee bend averages both legs from straight. Torso lean uses vertical and shoulder tilt uses horizontal as references.</p><p>Use the speaker button for spoken cues. Stop the camera to save your turn count locally.</p><p><b>Technique notes</b> A bottom turn compresses through the knees and hips, engages the rail, then extends up the face. A top turn looks down the intended line, releases the rail, redirects, and absorbs the drop.</p><p>References: <a href="https://tutorials.barefootsurftravel.com/articles/proper-bottom-turn/" target="_blank" rel="noreferrer">Bottom turn guide</a> · <a href="https://tutorials.barefootsurftravel.com/articles/top-turns-surf/" target="_blank" rel="noreferrer">Top turn guide</a>.</p>')
+$('#settings').onclick=()=>show('Practice setup','<p>Set your camera at hip height, facing your chest. Leave room to stretch both arms out. Your video stays on this device.</p><p>Regular means left foot forward. Goofy means right foot forward. The board points down the line. Changing stance turns the rider around. The two checkerboard views keep the deck fixed. Mint marks the shoulders, gold marks the hips, and the head arrow shows where she looks. The dark leg leads and the lighter leg trails. Left and right are fixed at takeoff, looking down the wave. From the pool deck, the surfer’s right appears on the left of the screen. Regular on a right or goofy on a left faces the wave (frontside). The other combinations are backside.</p><p>Angles are 2D estimates. Knee bend averages both legs from straight. Torso lean uses vertical and shoulder tilt uses horizontal as references.</p><p>Use the speaker button for spoken cues. Stop the camera to save your turn count locally.</p><p><b>Technique notes</b> A bottom turn compresses through the knees and hips, engages the rail, then extends up the face. A top turn looks down the intended line, releases the rail, redirects, and absorbs the drop.</p><p>References: <a href="https://tutorials.barefootsurftravel.com/articles/proper-bottom-turn/" target="_blank" rel="noreferrer">Bottom turn guide</a> · <a href="https://tutorials.barefootsurftravel.com/articles/top-turns-surf/" target="_blank" rel="noreferrer">Top turn guide</a>.</p>')
 const sessions=()=>JSON.parse(localStorage.turnSessions||'[]')
 $('#history').onclick=()=>show('Sessions',sessions().map(s=>`<p>${new Date(s.date).toLocaleString()} · ${s.reps} turns · ${s.seconds}s</p>`).join('')||'<p>Your first practice will appear here when you stop the camera.</p>')
 $('#practice').onclick=()=>$('#stage').scrollIntoView({behavior:'smooth',block:'center'})
