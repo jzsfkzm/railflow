@@ -19,6 +19,13 @@ export function smoothRow(row,rest){
  })
 }
 
+// Catmull–Rom passes through every measured height and shares a tangent
+// across adjacent cells, so the board's tilt changes smoothly at each join.
+function radialHeight(row,j,t){
+ const a=row[Math.max(0,j-1)],b=row[j],c=row[j+1],d=row[Math.min(row.length-1,j+2)]
+ return b+.5*t*(c-a+t*(2*a-5*b+4*c-d+t*(3*(b-c)+d-a)))
+}
+
 export function poolSurface(frames=recorded){
  const count=frames.length, bins=frames[0].length
  if(count!==lastFrame+1||bins<2||frames.some(row=>row.length!==bins||!row.every(Number.isFinite)))
@@ -28,14 +35,14 @@ export function poolSurface(frames=recorded){
  // Smooth particle-scale noise before computing contact normals. Blend
  // the final wall reflection into the settled start across the reset gap.
  const samples=frames.map(row=>smoothRow(row,rest))
- const at=(i,j)=>i<count?samples[i][j]:lerp(samples[count-1][j],samples[0][j],(i-count+1)/resetFrames)
  function height(angle,radius){
   const phase=paddleFrame(angle)
   const cell=T.MathUtils.clamp((radius-inner)/spacing-.5,0,bins-1)
   const i=Math.floor(phase), j=Math.min(bins-2,Math.floor(cell))
-  const a=lerp(at(i,j),at(i,j+1),cell-j)
-  const b=lerp(at(i+1,j),at(i+1,j+1),cell-j)
-  return lerp(a,b,phase-i)
+  const reset=i>=lastFrame
+  const a=radialHeight(samples[reset?lastFrame:i],j,cell-j)
+  const b=radialHeight(samples[reset?0:i+1],j,cell-j)
+  return lerp(a,b,reset?(phase-lastFrame)/resetFrames:phase-i)
  }
  return height
 }

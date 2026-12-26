@@ -6,6 +6,24 @@ import {rideLine,railLoad,rideStance} from './line.js'
 
 const height=poolSurface()
 
+test('Board rotation stays smooth across water samples at 1× and 60 fps',()=>{
+ const fps=60,framesPerTurn=3.2*fps
+ for(const dir of [-1,1]){
+  let previous,speed
+  for(let i=-1;i<=2*framesPerTurn;i++){
+   const u=i/framesPerTurn
+   const {rotation}=boardPose(ridingFrame(height,u,dir),u,dir,1)
+   if(previous){
+    const next=previous.angleTo(rotation)*180/Math.PI*fps
+    if(speed!==undefined)assert.ok(Math.abs(next-speed)<20,
+     `Angular speed jumped from ${speed} to ${next} degrees/s at frame ${i}`)
+    speed=next
+   }
+   previous=rotation
+  }
+ }
+})
+
 test('The piston launches a pulse that reaches the outside wall later',()=>{
  const peakAt=r=>{
   let peak=-Infinity,at
