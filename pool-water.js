@@ -1,13 +1,31 @@
 import * as T from 'three'
 import {poolSurface,waterGeometry,lane} from './pool.js'
+import {createSpray} from './spray.js'
+import {breakerGeometry,addWash} from './breaker.js'
+import recorded from './spray-samples.json' with {type:'json'}
 
 // The geometry is the sampled free surface. The shader adds only optical
 // detail: reflections, aeration on steep faces and the board's wake.
 const vertexShader=`
  #include <common>
  #include <shadowmap_pars_vertex>
+ #ifdef BREAKER
+  attribute float clearance;
+ #else
+  attribute float aeration;
+ #endif
  varying vec3 world, norm;
+ #ifdef BREAKER
+  varying float thickness;
+ #else
+  varying float wash;
+ #endif
  void main(){
+  #ifdef BREAKER
+   thickness=clearance;
+  #else
+   wash=aeration;
+  #endif
   world=(modelMatrix*vec4(position,1.)).xyz;
   norm=mat3(modelMatrix)*normal;
   vec4 worldPosition=vec4(world,1.);
@@ -22,6 +40,11 @@ const fragmentShader=`
  uniform bool receiveShadow;
  #include <shadowmask_pars_fragment>
  varying vec3 world, norm;
+ #ifdef BREAKER
+  varying float thickness;
+ #else
+  varying float wash;
+ #endif
  uniform sampler2D fields;
  uniform samplerCube hall;
  uniform vec3 rider;
@@ -52,9 +75,21 @@ const fragmentShader=`
    (1.-smoothstep(.4,1.2,abs(local.y+.17*(ripple.b-.5))/spread));
   float foam=smoothstep(.26,.64,steepness+.48*(bubbles-.42)+.22*(grain.b-.5))*
    smoothstep(.28,1.45,world.y);
+  #ifdef BREAKER
+   float froth=texture2D(fields,world.xy*.68+uv*.43+.04*ripple.rg+.31*clock).b;
+   float mixFoam=smoothstep(-.04,.16,thickness+.29*(froth-.48)+.17*(ripple.b-.5));
+   foam=max(foam*.45,mixFoam*smoothstep(.21,.76,.69*froth+.43*grain.b+.32*bubbles));
+   if(thickness+.08*(grain.b-.6)<.005)discard;
+  #else
+   float churn=.41*ripple.b+.33*grain.b+.26*bubbles;
+   foam=max(foam,smoothstep(.16,.71,wash+.76*(churn-.49))*churn*1.45);
+  #endif
   foam=max(foam,wake*clamp(.15+.75*bubbles+.42*ripple.b,0.,1.));
   vec3 color=mix(water,reflection,fresnel);
   color=mix(color,vec3(.86,.99,1.)*(.54+.5*grain.b+.22*bubbles),foam);
+  #ifdef BREAKER
+   color*=.67+.33*max(0.,dot(n,normalize(vec3(-.2,.9,.4))));
+  #endif
   color*=1.-.56*exp(-dot(local*vec2(1.34,4.2),local*vec2(1.34,4.2)));
   color*=.67+.33*getShadowMask();
   gl_FragColor=vec4(color,1.);
@@ -75,15 +110,28 @@ export function poolWater(scene,renderer,loaded){
  }
  const finish=new T.ShaderMaterial({vertexShader,fragmentShader,lights:true,uniforms:{...T.UniformsUtils.clone(T.UniformsLib.lights),...uniforms},side:T.DoubleSide})
  let height=poolSurface()
- const water=new T.Mesh(waterGeometry(height),finish)
+ const water=new T.Mesh(addWash(waterGeometry(height),recorded.front),finish)
  water.name='pool-water'
  water.receiveShadow=true
  scene.add(water)
+ const whitewater=new T.ShaderMaterial({
+  vertexShader,fragmentShader,uniforms:finish.uniforms,lights:true,
+  side:T.DoubleSide,defines:{BREAKER:1}
+ })
+ const lip=new T.Mesh(breakerGeometry(recorded.front,height),whitewater)
+ lip.name='breaking-wave'
+ lip.receiveShadow=true
+ water.add(lip)
+ const spray=createSpray(scene,renderer)
  // The bundled WebGPU recording gives an immediate first frame, including
  // on WebGL-only devices. Solve one stroke per visit and reuse it for seeks.
- if(navigator.gpu)import('./pool-physics.js').then(m=>m.simulatePool()).then(frames=>{
+ if(navigator.gpu)import('./pool-physics.js').then(m=>m.simulatePool()).then(({frames,spray:tracks,front})=>{
   const result=poolSurface(frames)
-  const geometry=waterGeometry(result)
+  const geometry=addWash(waterGeometry(result),front)
+  const breaker=breakerGeometry(front,result)
+  spray.setTracks(tracks)
+  lip.geometry.dispose()
+  lip.geometry=breaker
   water.geometry.dispose()
   water.geometry=geometry
   height=result
@@ -91,7 +139,9 @@ export function poolWater(scene,renderer,loaded){
  }).catch(error=>console.warn('Using recorded WebGPU pool simulation.',error))
  return {
   height:(a,r)=>height(a,r),
-  update({p,forward,angle},dir){
+  update(frame,dir,u){
+   const {p,forward,angle}=frame
+   spray.update(frame,dir,u)
    water.scale.x=dir
    uniforms.clock.value=angle*lane
    uniforms.rider.value.copy(p)

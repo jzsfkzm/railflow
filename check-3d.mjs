@@ -81,7 +81,7 @@ try{
   await page.click(action)
   for(const time of [0,8000,15999,16000,21000,24000,28000,31999]){
    await page.locator('#timeline').evaluate((e,t)=>{e.value=t;e.dispatchEvent(new Event('input'))},time)
-   await page.waitForFunction(t=>document.querySelector('#time').innerText==='0:'+String(Math.floor(t/1000)).padStart(2,'0'),time)
+   await page.waitForFunction(t=>document.querySelector('#time').innerText==='0:'+String(Math.floor(t/1250)).padStart(2,'0'),time)
    const left=await page.getAttribute('[data-wave][aria-pressed=true]','data-wave')==='left'
    for(const selector of ['#course']){
     assert.equal((await page.getAttribute(selector,'transform')).includes('scale(-1 1)'),!left)
@@ -111,12 +111,14 @@ try{
  }
  const selectedSpeed=()=>page.locator('#speed [aria-pressed=true]').innerText()
  assert.equal(await selectedSpeed(),'0.25×')
+ assert.equal(await page.innerText('#duration'),'0:25.6')
  await page.click('[data-speed="1"]')
  await page.click('[data-stance="goofy"]')
  await page.click('[data-wave="left"]')
  await page.reload()
  await page.waitForSelector('#steps button')
  assert.equal(await selectedSpeed(),'1×')
+ assert.equal(await page.innerText('#duration'),'0:06.4')
  assert.equal(await page.innerText('#stance [aria-pressed=true]'),'Goofy')
  assert.equal(await page.innerText('[data-wave][aria-pressed=true]'),'Left')
  assert.match(await page.innerText('#foot'),/Frontside.*Right foot forward/)

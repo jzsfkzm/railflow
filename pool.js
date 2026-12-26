@@ -4,13 +4,21 @@ import {railLoad,rideStance,rideLine} from './line.js'
 import recorded from './pool-samples.json' with {type:'json'}
 import {riderPose} from './rider.js'
 
-export const lane=32.55
+export const lane=32.05
 const tau=2*Math.PI
 const lerp=T.MathUtils.lerp
 
 // A pulse travels out from each paddle. Index the same radial simulation
 // at successive times around the ring, like firing a bank of phased pistons.
 // Positions are in metres, measured heights in millimetres.
+export function smoothRow(row,rest){
+ return row.map((_,j)=>{
+  let sum=0
+  for(let k=-3;k<=3;k++)sum+=(4-Math.abs(k))*row[Math.max(0,Math.min(row.length-1,j+k))]
+  return (sum/16-rest)/1000
+ })
+}
+
 export function poolSurface(frames=recorded){
  const count=frames.length, bins=frames[0].length
  if(count!==lastFrame+1||bins<2||frames.some(row=>row.length!==bins||!row.every(Number.isFinite)))
@@ -19,11 +27,7 @@ export function poolSurface(frames=recorded){
  const rest=frames[0].reduce((a,b)=>a+b,0)/bins
  // Smooth particle-scale noise before computing contact normals. Blend
  // the final wall reflection into the settled start across the reset gap.
- const samples=frames.map(row=>row.map((_,j)=>{
-  let sum=0
-  for(let k=-3;k<=3;k++)sum+=(4-Math.abs(k))*row[Math.max(0,Math.min(bins-1,j+k))]
-  return (sum/16-rest)/1000
- }))
+ const samples=frames.map(row=>smoothRow(row,rest))
  const at=(i,j)=>i<count?samples[i][j]:lerp(samples[count-1][j],samples[0][j],(i-count+1)/resetFrames)
  function height(angle,radius){
   const phase=paddleFrame(angle)

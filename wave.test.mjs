@@ -86,3 +86,25 @@ test('The rider stays low through the drop and into the next bottom turn',()=>{
  assert.ok(Math.abs(before.compression-after.compression)<1e-6)
  assert.ok(Math.abs(before.descent-after.descent)<1e-6)
 })
+
+test('Weight transfer keeps the rider planted and joints continuous across the loop',()=>{
+ for(const dir of [-1,1])for(const face of [-1,1]){
+  const pose=t=>boardPose(ridingFrame(height,t,dir),t,dir,face).body
+  const crouch=pose(.47),rise=pose(.94)
+  assert.ok(rise.hip.y-crouch.hip.y>.13)
+  assert.ok(rise.hip.x-crouch.hip.x>.12)
+  let previous=pose(1.995)
+  for(let i=0;i<=400;i++){
+   const body=pose(i/200)
+   for(const [j,l] of body.limbs.entries()){
+    const last=previous.limbs[j]
+    assert.ok(l.hand.distanceTo(last.hand)<.05)
+    assert.ok(l.knee.distanceTo(last.knee)<.03)
+    assert.ok(Math.abs(l.joint.distanceTo(l.knee)-.456)<1e-5)
+    assert.ok(Math.abs(l.ankle.distanceTo(l.knee)-.427)<1e-5)
+    assert.ok(l.ankle.distanceTo(crouch.limbs[j].ankle)<.05)
+   }
+   previous=body
+  }
+ }
+})

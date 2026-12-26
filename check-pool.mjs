@@ -28,19 +28,26 @@ for(const gpu of [true,false]){
  await p.waitForFunction(()=>window.water&&document.querySelector('#time').innerText)
  if(gpu)await p.waitForFunction(()=>water.geometry!==first,null,{timeout:20000})
  else assert.ok(await p.evaluate(()=>water.geometry===first))
- const heights=await p.evaluate(async()=>{
+ const samples=await p.evaluate(async()=>{
   const results=[]
+  const scene=water.parent
+  const lip=scene.getObjectByName('breaking-wave')
+  const spray=scene.getObjectByName('pool-spray')
+  if(!lip.geometry.attributes.clearance.array.some(v=>v>.15))throw Error('Missing breaking crest')
   for(const time of [8000,24000,8000]){
    const t=document.querySelector('#timeline')
    t.value=time
    t.dispatchEvent(new Event('input'))
    await new Promise(resolve=>requestAnimationFrame(resolve))
-   results.push(water.parent.getObjectByName('water-surface').position.y)
+   const drops=spray.geometry.attributes.position.array
+   if(!drops.every(Number.isFinite))throw Error('Invalid spray geometry')
+   results.push({height:scene.getObjectByName('water-surface').position.y,drop:drops.slice(0,3)})
   }
   return results
  })
- assert.ok(heights[1]-heights[0]>1.2)
- assert.equal(heights[2],heights[0])
+ assert.ok(samples[1].height-samples[0].height>1.2)
+ assert.notDeepEqual(samples[1].drop,samples[0].drop)
+ assert.deepEqual(samples[2],samples[0])
  if(!gpu){
   await p.click('#start')
   await p.waitForFunction(()=>document.querySelector('#start').textContent==='Stop camera')
@@ -48,7 +55,7 @@ for(const gpu of [true,false]){
   await p.click('#start')
   assert.equal(await p.isVisible('#pool'),true)
  }
- console.log(gpu?'WebGPU solved':'WebGL recording',heights,issues)
+ console.log(gpu?'WebGPU solved':'WebGL recording',samples.map(s=>s.height),issues)
  assert.deepEqual(issues,[])
  await p.close()
 }

@@ -269,7 +269,7 @@ export function ride(ctx,w,h,u,pose,view){
  const {p,angle,elevation}=frame
  // Work in the moving paddle's frame so the sampled mesh stays on the GPU.
  advance(angle,dir)
- pool.update(frame,dir)
+ pool.update(frame,dir,u)
  const {position,surfaceRotation,roll,vertical,body}=boardPose(frame,u,dir,face)
  waterSurface.position.copy(position)
  waterSurface.quaternion.copy(surfaceRotation)

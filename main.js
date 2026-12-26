@@ -29,6 +29,10 @@ function savePreference(key,value){
 const legacySpeed=preference('speed','0.5')
 const storedRate=Number(preference('playbackRate',Number(legacySpeed)/2))
 let rate=[.25,.5,1].includes(storedRate)?storedRate:.25
+// Keep the seek bar in lesson units so the same positions select the
+// same poses at every speed. A full-speed phase now takes 800 ms.
+const tempo=1.25
+const lessonRate=()=>4*tempo*rate
 let goofy=preference('stance','regular')==='goofy'
 let leftWave=preference('wave','right')==='left'
 let t=0,playing=!matchMedia("(prefers-reduced-motion: reduce)").matches,phase=-1,voice=false,stream,model,reps=0,held=0,lastVideo=-1,startTime,prev=performance.now()
@@ -65,7 +69,7 @@ function speak(){
  if(!voice)return
  instructor.pause()
  instructor.src=instruction().src
- instructor.playbackRate=1
+ instructor.playbackRate=stream?1:tempo
  instructor.play().catch(error=>{
   if(error.name==='AbortError')return
   voice=false
@@ -143,7 +147,7 @@ function announceTurn(){
   {opacity:1,transform:'scale(1)',offset:0},
   {opacity:1,transform:'scale(1)',offset:.35},
   {opacity:0,transform:'scale(1.35)',offset:1}
- ],{duration:rate===1?600:900,easing:'ease-in-out'})
+ ],{duration:(rate===1?600:900)/(stream?1:tempo),easing:'ease-in-out'})
 }
 for(const button of stances)button.onclick=()=>{
  const next=button.dataset.stance==='goofy'
@@ -234,8 +238,8 @@ function demo(w,h){
  course(t/16000)
  select(Math.floor(t/4000));const elapsed=t+(down?16000:0)
  $('#timeline').value=elapsed
- $('#time').textContent='0:'+String(Math.floor(elapsed/(4000*rate))).padStart(2,'0')
- $('#duration').textContent='0:'+String(8/rate).padStart(2,'0')
+ $('#time').textContent='0:'+String(Math.floor(elapsed/(1000*lessonRate()))).padStart(2,'0')
+ $('#duration').textContent='0:'+(32/lessonRate()).toFixed(1).padStart(4,'0')
  const pose={nose:leftWave?1:-1,face:goofy?-1:1}
  metrics(ride(ctx,w,h,completedPairs*2+(down?1:0)+t/16000,pose,cameras[view]))
 }
@@ -290,8 +294,7 @@ function frame(now){
  if(stream){lastDemo=null;try{live(now,w,h)}catch(error){stop();feedback(error.message)}}
  else{
  if(playing){
-   // At 1× each phase lasts one second.
-   t+=Math.max(0,Math.min(now-prev,250))*rate*4
+   t+=Math.max(0,Math.min(now-prev,250))*lessonRate()
    if(t>=16000){
      t-=16000
      if(down)completedPairs++

@@ -21,8 +21,11 @@ export function rideStance(u){
  const ease=(a,b)=>.5-.5*Math.cos(Math.PI*Math.min(1,Math.max(0,(t-a)/(b-a))))
  // Draw the knees up as the board comes under the hips near the lip,
  // reach down the face, then cushion the run into the trough.
- const compression=.72+.28*ease(.08,.5)-.87*ease(.69,1.01)
-                  +.53*ease(1.11,1.49)-.11*ease(1.49,1.68)+.17*ease(1.68,1.94)
+ const compression=.62+.38*ease(.015,.47)-.95*ease(.5,.99)
+                  +.72*ease(1.02,1.48)-.29*ease(1.51,1.76)+.14*ease(1.76,2)
  const descent=1-ease(.06,.35)+ease(1.39,1.72)
- return {compression,descent}
+ // Sit back over the fins to pivot, then bring the hips through the turn.
+ const shift=.055-.145*ease(.03,.46)+.17*ease(.46,.93)
+              -.21*ease(.93,1.49)+.185*ease(1.49,1.93)
+ return {compression,descent,shift}
 }

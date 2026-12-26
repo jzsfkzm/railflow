@@ -10,12 +10,14 @@ try{
  page.on('console',m=>{if(m.type()==='error'||m.type()==='warning')console.error(m.text().slice(0,400))})
  await page.route('**/favicon.ico',route=>route.fulfill({status:204}))
  await page.goto(server.resolvedUrls.local[0]+'package.json')
- const frames=await page.evaluate(async()=>{
+ const {frames,spray,front}=await page.evaluate(async()=>{
   const {simulatePool}=await import('/pool-physics.js')
   return simulatePool()
  })
+ if(!spray.length)throw Error('Missing particle spray')
+ await writeFile('spray-samples.json',JSON.stringify({spray,front})+'\n')
  await writeFile('pool-samples.json',JSON.stringify(frames)+'\n')
- console.log('Saved',frames.length,'frames')
+ console.log('Saved',frames.length,'frames and',spray.length,'spray paths')
 }finally{
  await browser.close()
  await server.close()
