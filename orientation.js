@@ -13,8 +13,10 @@ function diagram(svg,top,deckPoint){
    <path data-thigh stroke="currentColor" stroke-width="8"/>
    <circle data-knee r="3.5" fill="currentColor" stroke="#f4fbfb" stroke-width="1.25"/>
  </g>`
- const arm=side=>`<g data-arm-side="${side}" stroke="#186859" stroke-width="4.5">
-   <path data-arm/><circle data-elbow r="2.4" fill="#87dbc4" stroke-width="1.4"/>
+ const arm=side=>`<g data-arm-side="${side}" stroke="currentColor" stroke-width="4.5">
+   <title></title>
+   <path data-outline stroke="#f4fbfb" stroke-width="6.5"/>
+   <path data-arm/><circle data-elbow r="2.6" fill="#f4fbfb" stroke-width="1.5"/>
    <path data-hand stroke-width="5.5"/>
  </g>`
  svg.innerHTML=`
@@ -37,9 +39,9 @@ function diagram(svg,top,deckPoint){
  const [pad]=parts('pad'),[torso]=parts('body'),[gaze]=parts('gaze')
  const shoulders=parts('shoulders'),hips=parts('hips')
  const feet=parts('foot'),shins=parts('shin'),thighs=parts('thigh'),knees=parts('knee')
- const arms=parts('arm'),elbows=parts('elbow'),hands=parts('hand')
+ const arms=parts('arm'),outlines=parts('outline'),elbows=parts('elbow'),hands=parts('hand')
  const armGroups=parts('arm-side')
- let direction,nearArm
+ let direction,stance,nearArm
  const project=v=>[100+direction*76*v.x,top?94+direction*76*v.z:136-76*v.y]
  const path=(node,points,close=false)=>node.setAttribute('d','M'+points.map(project).join(' L')+(close?' Z':''))
  function dot(node,v){
@@ -56,10 +58,20 @@ function diagram(svg,top,deckPoint){
   if(!top)for(const p of grip)p.y+=.023
   path(pad,grip.concat(opposite.reverse()),true)
  }
- return (dir,head,sides)=>{
+ return ({nose:dir,face},head,sides)=>{
   if(direction!==dir){
    direction=dir
    drawDeck()
+  }
+  // Regular leads with the left arm, goofy with the right. Wave direction
+  // and depth change the projection and stacking, never the arm's identity.
+  if(stance!==face){
+   stance=face
+   for(const [i,group] of armGroups.entries()){
+    const left=sides[i].side===face
+    group.setAttribute('color',left?'#1554b8':'#c1410a')
+    group.querySelector('title').textContent=left?'Left arm':'Right arm'
+   }
   }
   const upper=sides.map(s=>s.shoulder.position)
   const lower=sides.map(s=>s.thigh.position)
@@ -70,9 +82,7 @@ function diagram(svg,top,deckPoint){
    if(near!==nearArm){
     const front=armGroups[near],back=armGroups[1-near]
     svg.insertBefore(back,torso)
-    svg.insertBefore(front,shoulders[0])
-    back.setAttribute('stroke','#517d80')
-    front.setAttribute('stroke','#186859')
+    svg.insertBefore(front,gaze)
     nearArm=near
    }
   }
@@ -85,9 +95,11 @@ function diagram(svg,top,deckPoint){
    path(shins[i],[foot.position,knee.position])
    path(thighs[i],[knee.position,lower[i]])
    dot(knees[i],knee.position)
+   const tip=extremity(s.finger,0,1,0)
+   path(outlines[i],[shoulder.position,elbow.position,hand.position,tip])
    path(arms[i],[shoulder.position,elbow.position,hand.position])
    dot(elbows[i],elbow.position)
-   path(hands[i],[hand.position,extremity(s.finger,0,1,0)])
+   path(hands[i],[hand.position,tip])
   }
   const [x,y]=project(head.position)
   const look=head.position.clone().set(0,0,1).applyQuaternion(head.quaternion)
@@ -99,8 +111,8 @@ function diagram(svg,top,deckPoint){
 export function createDiagrams(deckPoint){
  const overhead=diagram(document.querySelector('#rotation svg'),true,deckPoint)
  const side=diagram(document.querySelector('#sideView svg'),false,deckPoint)
- return (direction,head,sides)=>{
-  overhead(direction,head,sides)
-  side(direction,head,sides)
+ return (pose,head,sides)=>{
+  overhead(pose,head,sides)
+  side(pose,head,sides)
  }
 }

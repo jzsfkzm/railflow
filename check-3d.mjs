@@ -44,6 +44,7 @@ try{
     const v=head.position.clone().set(x,.16*(x/2.28+.5)**6,0)
     return board.localToWorld(v).project(camera).x
    })
+   const regular=document.querySelector('[data-stance="regular"]').getAttribute('aria-pressed')==='true'
    for(const top of [true,false]){
     const svg=document.querySelector(top?'#rotation svg':'#sideView svg')
     const check=(point,joint)=>{
@@ -62,9 +63,9 @@ try{
     if(!top){
      const depth=side=>dir*scene.getObjectByName(side+'-shoulder').position.z
      const near=depth('lead')>depth('rear')?'lead':'rear'
-     const order=[...svg.querySelectorAll('[data-arm-side],[data-body]')]
-      .map(node=>node.dataset.armSide||'body')
-     if(order.join()!==[near==='lead'?'rear':'lead','body',near].join())
+     const order=[...svg.querySelectorAll('[data-arm-side],[data-body],[data-shoulders]')]
+      .map(node=>node.dataset.armSide||('body' in node.dataset?'body':'shoulders'))
+     if(order.join()!==[near==='lead'?'rear':'lead','body','shoulders','shoulders',near].join())
       throw Error('Side view arm depth differs from the rider')
     }
     for(const [i,side] of ['rear-','lead-'].entries()){
@@ -74,6 +75,14 @@ try{
      check(ends('[data-shin]',i)[1],side+'knee')
      check(ends('[data-shin]',i)[0],side+'foot')
      const group='[data-arm-side="'+side.slice(0,-1)+'"]'
+     const leftArm=(side==='lead-')===regular
+     const color=leftArm?'rgb(21, 84, 184)':'rgb(193, 65, 10)'
+     const arm=svg.querySelector(group)
+     if(arm.querySelector('title').textContent!==(leftArm?'Left arm':'Right arm'))
+      throw Error('Wrong arm label for '+side+'shoulder')
+     for(const part of arm.querySelectorAll('[data-arm],[data-elbow],[data-hand]')){
+      if(getComputedStyle(part).stroke!==color)throw Error('Wrong arm color for '+side+'shoulder')
+     }
      check(ends(group+' [data-arm]')[0],side+'shoulder')
      check(ends(group+' [data-arm]')[1],side+'hand')
      const elbow=svg.querySelector(group+' [data-elbow]')

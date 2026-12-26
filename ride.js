@@ -315,7 +315,7 @@ export function ride(ctx,w,h,u,pose,view){
  }
  camera.updateProjectionMatrix()
  renderer.render(scene,camera)
- drawDiagrams(dir,head,sides)
+ drawDiagrams(pose,head,sides)
  ctx.clearRect(0,0,w,h)
  return [bend,torsoUp.angleTo(vertical)*180/PI,Math.asin(shoulderAxis.applyQuaternion(board.quaternion).y)*180/PI]
 }
