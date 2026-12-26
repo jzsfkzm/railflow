@@ -94,7 +94,8 @@ export function riderPose(u,nose,face,vertical,aim){
  const hipAxis=lateral(twist).projectOnPlane(hipNormal.normalize()).normalize()
  const legs=[-1,1].map(k=>{
   const ankle=V(.37*k-.04,k<0?.103:.094,0)
-  const footYaw=face*(k>0?.52:.27)
+  const footAngle=k>0?.52:.27
+  const footYaw=(face<0?Math.PI:0)+face*footAngle
   // Rotate around the ball of the foot without skating across the pad.
   // The front foot stays flat throughout.
   const heel=k>0?0:compression*(.14+.09*rail+.12*descent)

@@ -6,7 +6,7 @@ function extremity(mesh,x,y,z){
 
 // Both views use the same local joints and scale. Only the projection
 // changes, so neither the wave nor the camera affects the diagrams.
-function diagram(svg,top,deckPoint){
+function diagram(svg,top,deckPoint,fins=[]){
  const limb=(kind)=>`<g class="${kind}">
    <path data-foot stroke="currentColor" stroke-width="6"/>
    <path data-shin stroke="currentColor" stroke-width="5.5"/>
@@ -19,7 +19,9 @@ function diagram(svg,top,deckPoint){
    <path data-arm/><circle data-elbow r="2.6" fill="#f4fbfb" stroke-width="1.5"/>
    <path data-hand stroke-width="5.5"/>
  </g>`
+ // Paint fin 3 first and fin 1 last so fin 1 covers fin 3 in the side view.
  svg.innerHTML=`
+  ${!top?fins.map((_,i)=>i).reverse().map(i=>`<path data-fin data-fin-index="${i}" fill="#39787b" stroke="#f4fbfb" stroke-width="1.4"/>`).join(''):''}
   <path id="${top?'deck':'sideDeck'}" fill="#f3fbf9" stroke="#39787b" stroke-width="1.8"/>
   <path id="${top?'stringer':'sideStringer'}" stroke="#538c89" stroke-width="1.2"/>
   <path data-pad fill="#88a8ac"/>
@@ -37,13 +39,17 @@ function diagram(svg,top,deckPoint){
  const parts=name=>[...svg.querySelectorAll('[data-'+name+']')]
  const [deck,stringer]=svg.querySelectorAll('path[id]')
  const [pad]=parts('pad'),[torso]=parts('body'),[gaze]=parts('gaze')
+ const finPaths=fins.map((_,i)=>svg.querySelector('[data-fin-index="'+i+'"]'))
  const shoulders=parts('shoulders'),hips=parts('hips')
  const feet=parts('foot'),shins=parts('shin'),thighs=parts('thigh'),knees=parts('knee')
  const arms=parts('arm'),outlines=parts('outline'),elbows=parts('elbow'),hands=parts('hand')
  const armGroups=parts('arm-side')
  let direction,stance,nearArm
  const project=v=>[100+direction*76*v.x,top?94+direction*76*v.z:136-76*v.y]
- const path=(node,points,close=false)=>node.setAttribute('d','M'+points.map(project).join(' L')+(close?' Z':''))
+ // A slight lateral skew keeps the canted side fins visible in this
+ // otherwise straight-on side projection.
+ const projectFin=v=>[100+direction*76*(v.x+.35*v.z),136-76*v.y]
+ const path=(node,points,close=false,projectPoint=project)=>node.setAttribute('d','M'+points.map(projectPoint).join(' L')+(close?' Z':''))
  function dot(node,v){
   const [x,y]=project(v)
   node.setAttribute('cx',x)
@@ -57,6 +63,7 @@ function diagram(svg,top,deckPoint){
   const grip=edge(9,21,top?3:6),opposite=edge(9,21,top?9:6)
   if(!top)for(const p of grip)p.y+=.023
   path(pad,grip.concat(opposite.reverse()),true)
+  if(!top)fins.forEach((points,i)=>path(finPaths[i],points,true,projectFin))
  }
  return ({nose:dir,face},head,sides)=>{
   if(direction!==dir){
@@ -108,9 +115,9 @@ function diagram(svg,top,deckPoint){
  }
 }
 
-export function createDiagrams(deckPoint){
+export function createDiagrams(deckPoint,fins=[]){
  const overhead=diagram(document.querySelector('#rotation svg'),true,deckPoint)
- const side=diagram(document.querySelector('#sideView svg'),false,deckPoint)
+ const side=diagram(document.querySelector('#sideView svg'),false,deckPoint,fins)
  return (pose,head,sides)=>{
   overhead(pose,head,sides)
   side(pose,head,sides)

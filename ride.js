@@ -67,13 +67,43 @@ function limb(color,r){
   m.quaternion.setFromUnitVectors(up,delta.normalize())
  }
 }
-// Cross sections taper towards the nose and rise at both ends.
+// Cross sections taper to a point at both ends and rise at the nose and tail.
 function deckPoint(i,j){
  const s=i/60,a=j*PI/12
- const width=.31*Math.pow(Math.max(0,sin(PI*s)),.56)*(1.12-.25*s)
- return V(2.28*s-1.14,.043*sin(a)+.16*s**6+.055*(1-s)**5,width*cos(a))
+ const taper=Math.pow(Math.max(0,sin(PI*s)),.8)
+ const width=.31*taper*(1.12-.25*s)
+ return V(2.28*s-1.14,.043*sin(a)*taper+.16*s**6+.055*(1-s)**5,width*cos(a))
 }
-const drawDiagrams=createDiagrams(deckPoint)
+// A thruster set hangs below the deck. The outline is shared with the
+// side diagram so the drawing and the 3D fins cannot drift apart.
+const finShape=new T.Shape()
+finShape.moveTo(-.13,0)
+finShape.lineTo(.13,0)
+finShape.quadraticCurveTo(.045,-.045,-.055,-.105)
+finShape.quadraticCurveTo(-.125,-.15,-.165,-.125)
+finShape.quadraticCurveTo(-.17,-.05,-.13,0)
+const finGeometry=new T.ExtrudeGeometry(finShape,{
+ depth:.012,bevelEnabled:true,bevelSize:.003,bevelThickness:.003,bevelSegments:2,steps:1
+})
+finGeometry.translate(0,0,-.006)
+const finOutline=finShape.getPoints(12)
+const finSpecs=[
+ {name:'fin-center',station:9,section:18,cant:0,scale:.9},
+ {name:'fin-left',station:9,section:15,cant:.28,scale:.8},
+ {name:'fin-right',station:9,section:21,cant:-.28,scale:.8}
+]
+const finOutlines=finSpecs.map(spec=>{
+ const root=deckPoint(spec.station,spec.section)
+ const fin=mesh(board,finGeometry,0x39787b,.48)
+ fin.name=spec.name
+ fin.userData.fin=true
+ fin.position.copy(root)
+ fin.rotation.x=spec.cant
+ fin.scale.setScalar(spec.scale)
+ return finOutline.map(point=>V(point.x*spec.scale,point.y*spec.scale,0)
+  .applyAxisAngle(V(1,0,0),spec.cant).add(root))
+})
+const drawDiagrams=createDiagrams(deckPoint,finOutlines)
 const vertices=[],faces=[]
 for(let i=0;i<=60;i++)for(let j=0;j<=24;j++){
  vertices.push(...deckPoint(i,j).toArray())

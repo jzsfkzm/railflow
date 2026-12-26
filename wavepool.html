@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Wave Pool - Cone Drop</title>
+  <style>
+    body { margin: 0; overflow: hidden; }
+    canvas { display: block; }
+    #info {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      color: white;
+      font-family: sans-serif;
+      background: rgba(0,0,0,0.5);
+      padding: 10px;
+      border-radius: 5px;
+    }
+  </style>
+</head>
+<body>
+  <div id="info">Wave Pool - 100m diameter, cone drop</div>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "/node_modules/three/build/three.module.js",
+        "three/webgpu": "/node_modules/three/build/three.webgpu.js",
+        "threejs-particle-fluids": "/node_modules/threejs-particle-fluids/dist/index.js"
+      }
+    }
+  </script>
+  <script type="module" src="/wavepool.js"></script>
+</body>
+</html>
