@@ -85,7 +85,11 @@ const fragmentShader=`
    foam=max(foam,smoothstep(.16,.71,wash+.76*(churn-.49))*churn*1.45);
   #endif
   foam=max(foam,wake*clamp(.15+.75*bubbles+.42*ripple.b,0.,1.));
+  // Broad warm glints connect the water to the low evening light.
+  vec3 sunlight=normalize(vec3(-.5,.58,.64));
+  float glint=pow(max(0.,dot(reflect(-sunlight,n),eye)),90.);
   vec3 color=mix(water,reflection,fresnel);
+  color+=vec3(1.,.55,.29)*glint*.65;
   color=mix(color,vec3(.86,.99,1.)*(.54+.5*grain.b+.22*bubbles),foam);
   #ifdef BREAKER
    color*=.67+.33*max(0.,dot(n,normalize(vec3(-.2,.9,.4))));

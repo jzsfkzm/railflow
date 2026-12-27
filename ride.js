@@ -9,18 +9,18 @@ const mint=0x8ed8c6, suit=0x101f30
 const scene=new T.Scene(), overview=new T.PerspectiveCamera(38,1,.05,300)
 const renderer=new T.WebGLRenderer({antialias:true})
 renderer.toneMapping=T.ACESFilmicToneMapping
-renderer.toneMappingExposure=1.05
+renderer.toneMappingExposure=1.0
 const surface=renderer.domElement
 surface.id='pool'
 // Let the live camera layout hide this canvas, including letterboxed areas.
 surface.style.removeProperty('display')
 document.querySelector('#stage').prepend(surface)
-scene.background=new T.Color(0xcbe5ee)
-scene.fog=new T.FogExp2(0xc6dce1,.008)
-scene.add(new T.HemisphereLight(0xebf8ff,0xa0c9d5,1.98))
-const sun=new T.DirectionalLight(0xffefd7,2.25)
+scene.background=new T.Color(0xd79c85)
+scene.fog=new T.FogExp2(0xcda798,.009)
+scene.add(new T.HemisphereLight(0xffdfc5,0x537078,1.5))
+const sun=new T.DirectionalLight(0xffc28e,2.7)
 sun.target.position.set(0,0,33)
-sun.position.set(-5,9,37)
+sun.position.set(-12,14,39)
 sun.castShadow=true
 Object.assign(sun.shadow.camera,{left:-4,right:4,bottom:-4,top:4,near:1,far:23})
 sun.shadow.mapSize.set(1024,1024)
