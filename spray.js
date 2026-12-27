@@ -1,5 +1,4 @@
 import * as T from 'three'
-import {railLoad} from './line.js'
 import {inner,paddleAngle} from './wavemaker.js'
 import recorded from './spray-samples.json' with {type:'json'}
 
@@ -9,7 +8,7 @@ const seed=i=>fract(Math.sin(12.9898*i+7.13)*43758.5453)
 const mix=T.MathUtils.lerp
 
 export function createSpray(scene,renderer){
- const railCount=4600,count=railCount+3100
+ const railCount=4600,wakeEnd=railCount+1400,count=wakeEnd+3100
  const geometry=new T.BufferGeometry()
  const positions=new T.BufferAttribute(new Float32Array(count*3),3).setUsage(T.DynamicDrawUsage)
  const style=new T.BufferAttribute(new Float32Array(count*2),2).setUsage(T.DynamicDrawUsage)
@@ -38,6 +37,8 @@ export function createSpray(scene,renderer){
  })
  const mist=new T.Points(geometry,material)
  mist.name='pool-spray'
+ mist.userData.railCount=railCount
+ mist.userData.wakeEnd=wakeEnd
  mist.frustumCulled=false
  scene.add(mist)
 
@@ -52,21 +53,23 @@ export function createSpray(scene,renderer){
    const candidates=i<railCount&&i%3!==0&&high.length?high:paths
    const path=candidates[Math.floor(seed(j)*candidates.length)]
    const fine=i%5!==0
-   return {path,offset:seed(j+1),speed:seed(j+2),spread:seed(j+3),side:seed(j+4),
+   return {path,offset:seed(j+1),speed:seed(j+2),spread:seed(j+3),side:seed(j+4),station:seed(j+7),
     size:fine ? .011+.032*seed(j+5) : .065+.14*seed(j+5),
     alpha:fine ? .64+.35*seed(j+6) : .16+.2*seed(j+6)}
   })
  }
  setTracks(recorded.spray)
- function update({p,forward,elevation,angle},dir,u){
+ function update({p,forward,elevation,angle},dir,u,rails,sources){
   const length=Math.hypot(forward.x,forward.z)
   const dx=forward.x/length,dz=forward.z/length
   const phase=Math.abs(angle)/(paddleAngle(0)-paddleAngle(1))
   for(let i=0;i<count;i++){
-   const {path,offset,speed,spread,side,size,alpha}=drops[i]
+   const {path,offset,speed,spread,side,station,size,alpha}=drops[i]
    const {start,points}=path
    const rail=i<railCount
-   const age=fract(offset+(rail?u*(4.5+speed*2):phase/(points.length-1)))
+   const wake=!rail && i<wakeEnd
+   const fineSpray=(rail||wake) && i%2===0
+   const age=fract(offset+(i<wakeEnd?u*(fineSpray?10+8*speed:4.5+speed*2):phase/(points.length-1)))
    const index=age*(points.length-1),k=Math.floor(index)
    const a=points[k],b=points[k+1]
    const radial=mix(a[0],b[0],index-k)*.001
@@ -74,19 +77,35 @@ export function createSpray(scene,renderer){
    const fade=Math.min(1,age*9,(1-age)*5)
    let x,z,lift,opacity
    if(rail){
-    // Reorient the observed spray paths at the tail. A loaded edge
-    // throws the larger fan to the outside of the carve.
-    const load=railLoad(u+.08-age*.13)
-    const power=Math.abs(load)
+    // Mirror the same droplets with the wave. Interpolate the wet edge
+    // under each launch point, rather than emitting along the entire rail.
     const sign=side<.5?1:-1
-    const fan=sign*load>0?power:0
-    const travel=radial-points[0][0]*.001
-    const back=.27+.45*speed+age*(.82+.94*spread)+fan*travel*.42
-    const out=sign*(.17+.1*spread+travel*(.11+fan*.54)*(.44+.68*spread))
-    x=-dx*back-dir*dz*out
-    z=p.z-dz*back+dir*dx*out
-    lift=gap*(.29+fan*(load<0?1.35:1.04))*(.47+.73*speed)
-    opacity=alpha*fade*(.65+.65*fan-.2*power)
+    const edge=rails[dir*sign>0?1:0]
+    const slot=station*(edge.length-1),j=Math.floor(slot),w=slot-j
+    const left=edge[j],right=edge[j+1]
+    const depth=mix(left.depth,right.depth,w)
+    const wet=T.MathUtils.smoothstep(depth,0,.035)
+    const power=T.MathUtils.smoothstep(depth,0,.12)
+    // Short, fine spray traces the contact line. Longer solver tracks
+    // carry the displaced water aft and outward from the buried rail.
+    const travel=Math.max(0,radial-points[0][0]*.001)
+    const back=age*(fineSpray?.12+.35*spread:.8+1.4*spread)
+    const out=sign*(.012+age*.12*speed+travel*(fineSpray?.13:.64)*(.25+.75*power)*(.5+spread))
+    x=mix(left.point.x,right.point.x,w)-dx*back-dz*out
+    z=mix(left.point.z,right.point.z,w)-dz*back+dx*out
+    lift=.009+gap*(fineSpray?.3:1.28)*(.22+.78*power)*(.35+.75*speed)
+    opacity=alpha*fade*wet*(fineSpray?1:.48+.52*power)
+   }else if(wake){
+    // Give the tail half the wake particles and split the rest between fins.
+    const tip=i%6<3?0:1+i%3
+    const source=sources[tip]
+    const travel=Math.max(0,radial-points[0][0]*.001)
+    const back=age*(.32+.94*speed)+.15*travel
+    const out=(side-.5)*(.08+.52*age+.21*travel)
+    x=source.x-dx*back-dz*out
+    z=source.y-dz*back+dx*out
+    lift=.015+gap*(tip===0?.54:.32)*(.35+.65*spread)*source.z
+    opacity=alpha*fade*source.z
    }else{
     // At the breaker each trajectory stays in its own paddle's radial lane.
     const theta=paddleAngle(start+index)
@@ -98,7 +117,7 @@ export function createSpray(scene,renderer){
     opacity=alpha*fade*T.MathUtils.smoothstep(clearance,1.05,2.4)*.96
    }
    positions.setXYZ(i,x,elevation(x,z)+lift,z)
-   style.setXY(i,size,opacity)
+   style.setXY(i,fineSpray?size*.58:size,opacity)
   }
   material.uniforms.pixels.value=renderer.domElement.height*.5
   positions.needsUpdate=style.needsUpdate=true

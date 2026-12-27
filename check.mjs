@@ -1,13 +1,16 @@
 import {chromium} from 'playwright'
-const browser=await chromium.launch({channel:'chrome',args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream']})
-const page=await browser.newPage()
-page.on('pageerror',console.error)
-await page.goto('http://localhost:5173')
-await page.waitForTimeout(900)
-await page.screenshot({path:'/tmp/turn.png'})
-await page.click('#play',{timeout:3000})
-await page.click('#start')
-await page.waitForTimeout(3500)
-console.log(await page.locator('body').innerText())
-if(await page.locator('#start').innerText()==='Stop camera'){await page.click('#start');await page.click('#history');console.log(await page.locator('dialog').innerText())}
-await browser.close()
+import assert from 'node:assert/strict'
+const browser=await chromium.launch({channel:'chrome'})
+try{
+ const page=await browser.newPage()
+ await page.goto(process.env.TURN_URL||'http://localhost:5173')
+ await page.waitForSelector('#steps button')
+ assert.equal(await page.locator('video,#start,#practice,#history').count(),0)
+ await page.click('#settings')
+ assert.doesNotMatch(await page.innerText('dialog'),/camera|webcam/i)
+ await page.evaluate(()=>localStorage.turnSessions=JSON.stringify([{date:0,reps:3,seconds:20}]))
+ await page.reload()
+ await page.waitForSelector('#steps button')
+ assert.equal(await page.locator('header nav,#practice,#history').count(),0)
+ assert.equal(await page.locator('header button').count(),1)
+}finally{await browser.close()}

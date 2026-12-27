@@ -1,9 +1,8 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="/turn.svg"><title>Turn — Surf trainer</title>
-<header><strong><svg width="44" height="32" viewBox="0 0 44 32"><path fill="currentColor" d="M0 26Q8 25 15 13Q25 -3 42 7Q28 5 24 17Q21 27 9 26M16 30Q25 27 28 17Q31 9 41 11Q36 12 34 19Q31 31 16 30"/></svg>Turn</strong><nav><button id="practice" class="selected">Practice</button><button id="history">Sessions</button></nav><button id="settings" title="Camera setup and preferences"><i data-lucide="settings-2"></i></button></header>
+<header><strong><svg width="44" height="32" viewBox="0 0 44 32"><path fill="currentColor" d="M0 26Q8 25 15 13Q25 -3 42 7Q28 5 24 17Q21 27 9 26M16 30Q25 27 28 17Q31 9 41 11Q36 12 34 19Q31 31 16 30"/></svg>Turn</strong><button id="settings" title="Practice setup"><i data-lucide="settings-2"></i></button></header>
 <main>
 <section><article>
 <div id="stage">
- <video muted playsinline></video><canvas></canvas>
 <div class="overlays">
 <div id="lesson">
 <svg id="route" viewBox="-4 -2 178 86" role="img" aria-label="S-shaped line connecting the bottom and top turns">
@@ -14,7 +13,6 @@
 <div class="cue"><small id="foot"></small><b id="cue"></b></div></div>
  <div class="preferences"><div id="stance" role="group" aria-label="Stance"><button data-stance="regular" aria-pressed="true">Regular</button><button data-stance="goofy" aria-pressed="false">Goofy</button></div><div id="wave" role="group" aria-label="Wave direction from the rider’s perspective"><button aria-pressed="true" data-wave="right">Right</button><button aria-pressed="false" data-wave="left">Left</button></div><div id="speed" role="group" aria-label="Playback speed"><button data-speed="0.25" aria-pressed="true">0.25×</button><button data-speed="0.5" aria-pressed="false">0.5×</button><button data-speed="1" aria-pressed="false">1×</button></div></div>
 </div>
- <div id="badge" hidden></div>
  <h1 id="turnTitle">Bottom turn</h1>
  <div id="feedback" aria-live="polite"></div>
  <footer><button id="play" title="Play or pause"></button><span id="time"></span><input aria-label="Demo timeline" id="timeline" type="range" min="0" max="31999" value="0"><span id="duration">0:25.6</span><div class="tools"><button id="replay" title="Replay this turn"><i data-lucide="rotate-ccw"></i></button><button id="view" title="Change 3D camera angle">Chase ↻</button><button id="sound" title="Toggle voice cues"></button><button id="expand" title="Full screen"><i data-lucide="maximize"></i></button></div></footer>
@@ -24,5 +22,5 @@
  <div id="sideView"><svg viewBox="0 0 200 158" role="img" aria-label="Side view of the rider moving relative to the deck"></svg></div>
 </div>
 </article>
-<aside><div class="asideHead"><h2>Turn sequence</h2><button id="start"><i data-lucide="video"></i>Start camera</button></div><label id="both"><input type="checkbox" id="alternate"> Practice both directions</label><div id="steps"></div><div class="metrics"></div></aside></section>
+<aside><div class="asideHead"><h2>Turn sequence</h2></div><label id="both"><input type="checkbox" id="alternate"> Practice both directions</label><div id="steps"></div><div class="metrics"></div></aside></section>
 </main><dialog><button id="close" aria-label="Close">×</button><div id="content"></div></dialog><script type="module" src="/main.js"></script></html>

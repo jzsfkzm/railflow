@@ -14,8 +14,21 @@ Successive paddles repeat the same stroke with a delay. The renderer samples the
 
 The app begins with a recorded run and uses the new GPU result when ready. Browsers without a compatible WebGPU adapter keep the recording. Seeking and replay reuse the simulation for the rest of the visit.
 
+## Rider movement
+
+Regular on a left is the reference ride. The front knee takes the drop, the hips move back and the rear knee folds as the heel-side rail engages. Both legs extend up the face. As the board rises under the rider, the knees fold once, with more bend in the rear leg. The arms open through the pivot and the legs lengthen gradually as the nose drops. The rear heel can lift around the ball of the foot without moving the toes across the deck.
+
+The board changes rails at half the measured wave height, passing through neutral for an instant on each climb and descent. Shoulders and hip pressure lead the board. Lateral lean peaks at the crest and trough, passing through neutral at the rail change. The deck follows 70% of the local pitch while retaining the full rail angle. The animation uses one shared pose calculation. Switching the wave swaps heel and toe engagement. Switching both stance and wave reflects the joints across the stringer while keeping the lead and trailing legs in their respective roles.
+
+The timing and joint angles are animation choices. The references below informed the sequence of movements.
+
+- [Surfskate demonstration, 0:29–0:31](https://www.youtube.com/shorts/IptyuohUHFY) shows the rider looking ahead and opening the arms through one compact pivot. This informs body timing only.
+- [Barton Lynch’s backside bottom turn, 0:50–0:53](https://www.youtube.com/watch?v=Y2-Trj7GblI&t=50s) shows compression at the trough and extension as the nose rises.
+- [Frontside top turn, 1:17–1:29](https://www.youtube.com/watch?v=8uol3s8a7t8&t=77s) shows the board reaching away beneath the front leg before the knees flex again.
+- [The Exploratorium on surfing forces](https://annex.exploratorium.edu/the-world/surfing/physics/surfsci3.html) explains how rail engagement and leg extension affect turning.
+
 ## Reproducing the simulation
 
 Use Node 22.12 or later and Chrome with WebGPU. Run `npm ci`, then `npm run simulate:pool` to regenerate `pool-samples.json` and `spray-samples.json` after changing the paddle, tank or solver. GPU runs may differ slightly.
 
-Run `npm test` and `npm run build`. With `npm run dev` running, use `node check-pool.mjs` to verify the GPU solve, recorded playback, seeking and simulated webcam transitions. Use `node check-3d.mjs` to check the coaching controls, views and rider diagrams.
+Run `npm test` and `npm run build`. With `npm run dev` running, use `node check-pool.mjs` to verify the GPU solve, recorded playback, seeking, rail spray and wake. Use `node check-3d.mjs` to check the coaching controls, views and rider diagrams.

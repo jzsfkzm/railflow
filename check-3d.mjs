@@ -98,6 +98,7 @@ try{
  const decks=new Map()
  for(const action of ['[data-wave="right"]','[data-stance="goofy"]','[data-wave="left"]','[data-stance="regular"]']){
   await page.click(action)
+  let plantedToes
   for(const time of [0,8000,15999,16000,21000,24000,28000,31999]){
    await page.locator('#timeline').evaluate((e,t)=>{e.value=t;e.dispatchEvent(new Event('input'))},time)
    await page.waitForFunction(t=>document.querySelector('#time').innerText==='0:'+String(Math.floor(t/1250)).padStart(2,'0'),time)
@@ -108,6 +109,14 @@ try{
    const [tail,,nose]=(await page.getAttribute('#stringer','d')).match(/-?[0-9.]+/g).map(Number)
    assert.equal(nose>tail,left)
    await checkPose(left)
+   const toes=await page.locator('#cameraViews [data-foot]').evaluateAll(paths=>paths.map(path=>{
+    const {x,y}=path.getPointAtLength(path.getTotalLength())
+    return [x,y]
+   }))
+   assert.equal(toes.length,4)
+   plantedToes??=toes
+   toes.forEach(([x,y],i)=>assert.ok(Math.hypot(x-plantedToes[i][0],y-plantedToes[i][1])<.001,
+    `Toe slipped in diagram ${i} at ${time} after ${action}`))
    const outlines=await page.locator('#deck,#sideDeck').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('d')))
    assert.equal(outlines.length,2)
    if(!decks.has(left))decks.set(left,outlines)
@@ -178,7 +187,7 @@ try{
   }), 'Lesson and settings should fit at '+width+'px')
  }
  assert.ok(await page.locator('footer').evaluate(f=>f.scrollWidth<=f.clientWidth))
- assert.ok(await page.locator('#badge').evaluate(b=>b.hidden&&!b.textContent))
+ assert.equal(await page.locator('#start, video, #history:visible').count(),0)
  assert.ok(await page.locator('#replay').isVisible())
  await page.click('#replay')
  assert.equal(await page.locator('#steps .active').getAttribute('data-index'),'0')

@@ -1,3 +1,5 @@
+import {deckPoint,finSpecs} from './board.js'
+import {courseFor} from './line.js'
 import {arena} from './arena.js'
 import {poolWater} from './pool-water.js'
 import {ridingFrame,boardPose} from './pool.js'
@@ -12,7 +14,6 @@ renderer.toneMapping=T.ACESFilmicToneMapping
 renderer.toneMappingExposure=1.0
 const surface=renderer.domElement
 surface.id='pool'
-// Let the live camera layout hide this canvas, including letterboxed areas.
 surface.style.removeProperty('display')
 document.querySelector('#stage').prepend(surface)
 scene.background=new T.Color(0xd79c85)
@@ -34,6 +35,7 @@ export let sceneryVersion=0
 const {hall,advance}=arena()
 scene.add(hall)
 const pool=poolWater(scene,renderer,()=>sceneryVersion++)
+export const currentCourse=()=>courseFor(pool.height)
 function mesh(parent,geometry,color,roughness=.68){
  const obj=new T.Mesh(geometry,new T.MeshStandardMaterial({color,roughness,side:T.DoubleSide}))
  obj.castShadow=obj.receiveShadow=true
@@ -67,13 +69,6 @@ function limb(color,r){
   m.quaternion.setFromUnitVectors(up,delta.normalize())
  }
 }
-// Cross sections taper to a point at both ends and rise at the nose and tail.
-function deckPoint(i,j){
- const s=i/60,a=j*PI/12
- const taper=Math.pow(Math.max(0,sin(PI*s)),.8)
- const width=.31*taper*(1.12-.25*s)
- return V(2.28*s-1.14,.043*sin(a)*taper+.16*s**6+.055*(1-s)**5,width*cos(a))
-}
 // A thruster set hangs below the deck. The outline is shared with the
 // side diagram so the drawing and the 3D fins cannot drift apart.
 const finShape=new T.Shape()
@@ -87,11 +82,6 @@ const finGeometry=new T.ExtrudeGeometry(finShape,{
 })
 finGeometry.translate(0,0,-.006)
 const finOutline=finShape.getPoints(12)
-const finSpecs=[
- {name:'fin-center',station:9,section:18,cant:0,scale:.9},
- {name:'fin-left',station:9,section:15,cant:.28,scale:.8},
- {name:'fin-right',station:9,section:21,cant:-.28,scale:.8}
-]
 const finOutlines=finSpecs.map(spec=>{
  const root=deckPoint(spec.station,spec.section)
  const fin=mesh(board,finGeometry,0x39787b,.48)
@@ -187,14 +177,19 @@ for(const [i,[t]] of sections.entries())for(let j=0;j<=rings;j++){
  if(j===21&&t>.24)color.setHex(0x07121b)
  tint.setXYZ(i*(rings+1)+j,color.r,color.g,color.b)
 }
-function fitSuit(hip,neck,hipAxis,shoulderAxis,torsoUp,face){
+function fitSuit(hip,neck,hipAxis,shoulderAxis,torsoUp,face,fold){
  const position=torsoGeo.attributes.position
  for(const [i,[t,width,depth]] of sections.entries()){
   const center=hip.clone().lerp(neck,t)
   const lateral=hipAxis.clone().lerp(shoulderAxis,T.MathUtils.smoothstep(t,.04,.91)).normalize().multiplyScalar(face)
   const front=lateral.clone().cross(torsoUp).normalize()
-  // A slight lumbar curve that softens as the rider folds at the hips.
-  if(t>0&&t<1)center.addScaledVector(front,.017*sin(2*PI*t)-.023*(1-torsoUp.y)*sin(PI*t))
+  // Round the upper back as the legs compress and unwind through
+  // extension. The hip and shoulder anchors stay on the skeleton.
+  if(t>0&&t<1){
+   const lumbar=.016*(1-fold)*sin(2*PI*t)
+   const rounding=.046*fold*sin(PI*t)**2
+   center.addScaledVector(front,lumbar-rounding)
+  }
   for(let j=0;j<=rings;j++){
    const a=j*2*PI/rings
    const pt=center.clone().addScaledVector(lateral,width*cos(a)).addScaledVector(front,depth*sin(a))
@@ -276,7 +271,7 @@ function leash(time,face,elevation){
   world.y=elevation(world.x,world.z)+.027
   return board.worldToLocal(world)
  }
- const swing=.085*sin(4*time)+.035*sin(9*time)
+ const swing=face*(.085*sin(4*time)+.035*sin(9*time))
  cordPath.points=[
   band.clone().add(V(-.04,0,-face*.021)),
   band.clone().add(V(-.19,.045,-face*.13)),
@@ -292,20 +287,21 @@ function leash(time,face,elevation){
  cord.geometry.dispose()
  cord.geometry=new T.TubeGeometry(cordPath,48,.009,6,false)
 }
-export function ride(ctx,w,h,u,pose,view){
+export function ride(w,h,u,pose,view){
  if(surface.width!==Math.round(w*1.5)||surface.height!==Math.round(h*1.5))renderer.setSize(Math.round(w*1.5),Math.round(h*1.5),false)
  const {nose:dir,face}=pose,time=PI*u
  const frame=ridingFrame(pool.height,u,dir)
  const {p,angle,elevation}=frame
  // Work in the moving paddle's frame so the sampled mesh stays on the GPU.
  advance(angle,dir)
- pool.update(frame,dir,u)
- const {position,surfaceRotation,roll,vertical,body}=boardPose(frame,u,dir,face)
+ const poseOnWater=boardPose(frame,u,dir,face)
+ pool.update(frame,dir,u,poseOnWater)
+ const {position,surfaceRotation,roll,vertical,body}=poseOnWater
  waterSurface.position.copy(position)
  waterSurface.quaternion.copy(surfaceRotation)
  board.rotation.set(roll,0,0)
  const {hip,neck,hipAxis,shoulderAxis,torsoUp,headUp,right,pitch}=body
- fitSuit(hip,neck,hipAxis,shoulderAxis,torsoUp,face)
+ fitSuit(hip,neck,hipAxis,shoulderAxis,torsoUp,face,body.fold)
  head.position.copy(body.head)
  neckLink(neck,head.position.clone().addScaledVector(headUp,-.044))
  head.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(right,headUp,right.clone().cross(headUp)))
@@ -316,6 +312,10 @@ export function ride(ctx,w,h,u,pose,view){
   bend+=90-joint.clone().sub(knee).angleTo(ankle.clone().sub(knee))*90/PI
   s.foot.position.copy(ankle)
   s.foot.rotation.set(heel,footYaw,0,'YXZ')
+  // Counter-rotate the forefoot around the contact point under the ball.
+  // Only the heel and arch follow the lifting ankle.
+  s.toes.rotation.x=-heel
+  s.toes.position.set(0,-.048+.025*cos(heel),.095-.025*sin(heel))
   s.knee.position.copy(knee)
   fitSegment(s.thigh,joint,knee)
   fitSegment(s.shin,knee,ankle)
@@ -346,6 +346,5 @@ export function ride(ctx,w,h,u,pose,view){
  camera.updateProjectionMatrix()
  renderer.render(scene,camera)
  drawDiagrams(pose,head,sides)
- ctx.clearRect(0,0,w,h)
  return [bend,torsoUp.angleTo(vertical)*180/PI,Math.asin(shoulderAxis.applyQuaternion(board.quaternion).y)*180/PI]
 }

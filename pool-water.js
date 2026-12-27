@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {createRailContacts,createWakeSources,railSamples} from './board.js'
 import {poolSurface,waterGeometry,lane} from './pool.js'
 import {createSpray} from './spray.js'
 import {breakerGeometry,addWash} from './breaker.js'
@@ -49,6 +50,9 @@ const fragmentShader=`
  uniform samplerCube hall;
  uniform vec3 rider;
  uniform vec2 heading;
+ uniform vec3 wakeSources[4];
+ uniform mat4 worldToDeck;
+ uniform vec4 railProfile[${railSamples}];
  uniform float clock;
  void main(){
   vec3 eye=normalize(cameraPosition-world);
@@ -84,6 +88,32 @@ const fragmentShader=`
    float churn=.41*ripple.b+.33*grain.b+.26*bubbles;
    foam=max(foam,smoothstep(.16,.71,wash+.76*(churn-.49))*churn*1.45);
   #endif
+  // Break up a narrow strip of foam along the same wet sections that
+  // launch the droplets. Each sample stores left/right depths and widths.
+  vec3 deck=(worldToDeck*vec4(world,1.)).xyz;
+  if(abs(deck.x)<1.14 && abs(deck.z)<.65){
+   float sampleAt=(deck.x/2.28+.5)*${railSamples-1}.0;
+   int i=clamp(int(sampleAt),0,${railSamples-2});
+   vec4 profile=mix(railProfile[i],railProfile[i+1],fract(sampleAt));
+   vec2 edge=deck.z<0.?profile.xz:profile.yw;
+   float wet=smoothstep(0.,.04,edge.x);
+   float width=.065+.85*max(edge.x,0.);
+   float distanceToEdge=abs(deck.z-edge.y+.055*(grain.b-.5));
+   float froth=wet*(1.-smoothstep(.01,width,distanceToEdge));
+   foam=max(foam,froth*clamp(.24+1.12*bubbles+.35*ripple.b,0.,1.));
+  }
+  // Narrow streams from the fins merge into the broader tail wake.
+  if(back>.25 && back<3.){
+   for(int i=0;i<4;i++){
+    vec2 offset=world.xz-wakeSources[i].xy;
+    float aft=-dot(offset,heading);
+    float side=dot(offset,vec2(-heading.y,heading.x));
+    float radius=(i==0?.13:.075)+.19*max(0.,aft);
+    float track=1.-smoothstep(.15,1.,abs(side+.09*(ripple.b-.5))/radius);
+    track*=smoothstep(-.06,.08,aft)*(1.-smoothstep(.12,1.5,aft));
+    foam=max(foam,track*wakeSources[i].z*clamp(.4+.9*bubbles+.3*grain.b,0.,1.));
+   }
+  }
   foam=max(foam,wake*clamp(.15+.75*bubbles+.42*ripple.b,0.,1.));
   // Broad warm glints connect the water to the low evening light.
   vec3 sunlight=normalize(vec3(-.5,.58,.64));
@@ -108,9 +138,12 @@ export function poolWater(scene,renderer,loaded){
  probe.update(renderer,scene)
  const texture=new T.TextureLoader().load('/water.png',loaded)
  texture.wrapS=texture.wrapT=T.RepeatWrapping
+ const contacts=createRailContacts(),wakeSources=createWakeSources()
  const uniforms={
   fields:{value:texture},hall:{value:target.texture},clock:{value:0},
-  rider:{value:new T.Vector3()},heading:{value:new T.Vector2()}
+  rider:{value:new T.Vector3()},heading:{value:new T.Vector2()},
+  wakeSources:{value:[]},worldToDeck:{value:new T.Matrix4()},
+  railProfile:{value:Array.from({length:railSamples},()=>new T.Vector4())}
  }
  const finish=new T.ShaderMaterial({vertexShader,fragmentShader,lights:true,uniforms:{...T.UniformsUtils.clone(T.UniformsLib.lights),...uniforms},side:T.DoubleSide})
  let height=poolSurface()
@@ -142,10 +175,18 @@ export function poolWater(scene,renderer,loaded){
   loaded()
  }).catch(error=>console.warn('Using recorded WebGPU pool simulation.',error))
  return {
-  height:(a,r)=>height(a,r),
-  update(frame,dir,u){
+  get height(){return height},
+  update(frame,dir,u,pose){
    const {p,forward,angle}=frame
-   spray.update(frame,dir,u)
+   const rails=contacts(frame.elevation,pose)
+   uniforms.worldToDeck.value.makeRotationFromQuaternion(pose.rotation).setPosition(pose.position).invert()
+   for(let i=0;i<railSamples;i++){
+    const a=rails[0][i],b=rails[1][i]
+    uniforms.railProfile.value[i].set(a.depth,b.depth,a.local.z,b.local.z)
+   }
+   const sources=wakeSources(frame.elevation,pose)
+   uniforms.wakeSources.value=sources
+   spray.update(frame,dir,u,rails,sources)
    water.scale.x=dir
    uniforms.clock.value=angle*lane
    uniforms.rider.value.copy(p)

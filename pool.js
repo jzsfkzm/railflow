@@ -1,10 +1,10 @@
 import * as T from 'three'
 import {inner,outer,paddleFrame,lastFrame,resetFrames} from './wavemaker.js'
-import {railLoad,rideStance,rideLine} from './line.js'
+import {lane,courseFor,run} from './line.js'
 import recorded from './pool-samples.json' with {type:'json'}
 import {riderPose} from './rider.js'
 
-export const lane=32.05
+export {lane}
 const tau=2*Math.PI
 const lerp=T.MathUtils.lerp
 
@@ -48,7 +48,8 @@ export function poolSurface(frames=recorded){
 }
 
 export function ridingFrame(height,u,dir){
- const origin=rideLine(u).along
+ const rideLine=courseFor(height)
+ const {along:origin,load,radialSpeed}=rideLine(u)
  const angle=dir*origin/lane
  const elevation=(x,z)=>height(dir*Math.atan2(x,z),Math.hypot(x,z))
  function path(t){
@@ -62,20 +63,28 @@ export function ridingFrame(height,u,dir){
  const d=.32
  const normal=new T.Vector3(elevation(-d,p.z)-elevation(d,p.z),2*d,
   elevation(0,p.z-d)-elevation(0,p.z+d)).normalize()
- const forward=path(u+.01).sub(path(u-.01)).projectOnPlane(normal).normalize()
+ // Keep the intended horizontal heading and solve the vertical component
+ // on the sampled water tangent, including the rail changes.
+ const forward=new T.Vector3(dir*run*p.z/lane,0,radialSpeed)
+ forward.y=-forward.dot(normal)/normal.y
+ forward.normalize()
  const across=forward.clone().cross(normal)
- return {p,forward,normal,across,angle,elevation,path}
+ return {p,forward,normal,across,angle,elevation,path,load,rideLine}
 }
 
 export function boardPose(frame,u,dir,face){
  const {p,forward,normal,across,path}=frame
  const surfaceRotation=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(forward,normal,across))
- const roll=-dir*(.44-.345*rideStance(u).descent)*railLoad(u)
+ // Keep the board's heading and rail angle while taking 30% off the
+ // local slope's pitch. Rotate around the horizontal transverse axis.
+ const transverse=new T.Vector3(-forward.z,0,forward.x).normalize()
+ surfaceRotation.premultiply(new T.Quaternion().setFromAxisAngle(transverse,-.30*Math.asin(forward.y)))
+ const roll=-dir*.44*frame.load
  const rotation=surfaceRotation.clone().multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),roll))
  const counter=rotation.clone().invert()
  const vertical=new T.Vector3(0,1,0).applyQuaternion(counter)
  const aim=path(u+.66).sub(p).applyQuaternion(counter)
- const body=riderPose(u,dir,face,vertical,aim)
+ const body=riderPose(u,dir,face,vertical,aim,frame.rideLine)
  return {surfaceRotation,roll,rotation,vertical,body,position:p.clone().addScaledVector(normal,.035)}
 }
 
