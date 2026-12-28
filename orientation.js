@@ -26,11 +26,12 @@ function diagram(svg,top,deckPoint,fins=[]){
   <path id="${top?'stringer':'sideStringer'}" stroke="#538c89" stroke-width="1.2"/>
   <path data-pad fill="#88a8ac"/>
   <path data-body fill="#163642" stroke="#163642" stroke-width="6"/>
-  ${arm('rear')}${arm('lead')}${limb('rear')}${limb('lead')}
-  <path data-shoulders stroke="#173644" stroke-width="7"/>
-  <path data-shoulders stroke="#68d5bb" stroke-width="4"/>
+  ${limb('rear')}${limb('lead')}
   <path data-hips stroke="#173644" stroke-width="6"/>
   <path data-hips stroke="#ffb628" stroke-width="3.5"/>
+  ${arm('rear')}${arm('lead')}
+  <path data-shoulders stroke="#173644" stroke-width="7"/>
+  <path data-shoulders stroke="#68d5bb" stroke-width="4"/>
   <g data-gaze id="${top?'gaze':'sideGaze'}">
    <circle r="7" fill="#123046" stroke="white" stroke-width="1.6"/>
    <path d="M8 0H25 M20 -4L25 0 20 4" stroke="#123046" stroke-width="5"/>
@@ -88,8 +89,8 @@ function diagram(svg,top,deckPoint,fins=[]){
    const near=dir*(upper[1].z-upper[0].z)>0?1:0
    if(near!==nearArm){
     const front=armGroups[near],back=armGroups[1-near]
-    svg.insertBefore(back,torso)
-    svg.insertBefore(front,gaze)
+    svg.prepend(back)
+    svg.append(front)
     nearArm=near
    }
   }

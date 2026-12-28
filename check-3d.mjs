@@ -60,13 +60,19 @@ try{
     }
     const gaze=svg.querySelector('[data-gaze]').transform.baseVal.getItem(0).matrix
     check({x:gaze.e,y:gaze.f},'head')
-    if(!top){
+    if(top){
+     for(const arm of svg.querySelectorAll('[data-arm-side]')){
+      for(const part of svg.querySelectorAll('[data-foot],[data-shin],[data-knee],[data-thigh],[data-hips]')){
+       if(!(part.compareDocumentPosition(arm)&Node.DOCUMENT_POSITION_FOLLOWING))
+        throw Error('Overhead arm obscured by '+part.outerHTML)
+      }
+     }
+    }else{
      const depth=side=>dir*scene.getObjectByName(side+'-shoulder').position.z
      const near=depth('lead')>depth('rear')?'lead':'rear'
-     const order=[...svg.querySelectorAll('[data-arm-side],[data-body],[data-shoulders]')]
-      .map(node=>node.dataset.armSide||('body' in node.dataset?'body':'shoulders'))
-     if(order.join()!==[near==='lead'?'rear':'lead','body','shoulders','shoulders',near].join())
-      throw Error('Side view arm depth differs from the rider')
+     const far=near==='lead'?'rear':'lead'
+     if(svg.firstElementChild.dataset.armSide!==far || svg.lastElementChild.dataset.armSide!==near)
+      throw Error('Side view must paint the far arm first and the near arm last')
     }
     for(const [i,side] of ['rear-','lead-'].entries()){
      check(ends('[data-hips]')[i],side+'thigh')
