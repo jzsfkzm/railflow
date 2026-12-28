@@ -1,6 +1,6 @@
-# Turn — detailed app creation prompt
+# Railflow — detailed app creation prompt
 
-Create a polished, responsive web app called **Turn**, a surf training experience that teaches users to rehearse bottom turns and top turns on dry land. The app combines a continuously animated 3D surfing demonstration, clear phase-by-phase instruction, and optional webcam-based movement feedback. It should feel like a focused coaching tool: immersive and visually beautiful, but practical enough to use while standing several steps away from a screen.
+Create a polished, responsive web app called **Railflow**, a surf training experience that teaches users to rehearse bottom turns and top turns on dry land. The app combines a continuously animated 3D surfing demonstration, clear phase-by-phase instruction, and optional webcam-based movement feedback. It should feel like a focused coaching tool: immersive and visually beautiful, but practical enough to use while standing several steps away from a screen.
 
 ## Product goals
 
@@ -12,7 +12,7 @@ Treat the camera experience as a dry-land rehearsal and its measurements as esti
 
 Use a dark ocean-inspired interface with a deep blue-black page background, dark teal panels, thin muted borders, off-white text, and a fresh mint accent. Use Manrope or a similarly clean geometric sans-serif. The visual language should be restrained, premium, and athletic rather than playful or dashboard-heavy. Use rounded corners, subtle translucent overlays, minimal icons, and strong contrast.
 
-Create a top navigation bar with a custom wave mark and the word “Turn” at the left, “Practice” and “Sessions” navigation in the center, and a settings icon at the right. Indicate the active practice section with mint text and a thin underline.
+Create a top navigation bar with a custom wave mark and the word “Railflow” at the left, “Practice” and “Sessions” navigation in the center, and a settings icon at the right. Indicate the active practice section with mint text and a thin underline.
 
 Below the header, use a wide, centered two-column layout on desktop. The left column contains the primary visual experience; the right column is a narrower coaching panel. On smaller screens, stack the visual and coaching panels vertically and keep controls usable without horizontal scrolling.
 

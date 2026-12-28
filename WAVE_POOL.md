@@ -1,4 +1,4 @@
-# Turn wave pool
+# Railflow wave pool
 
 The indoor pool has a 50 m outer radius and a central bank of 120 paddles. The lesson follows the traveling pulse around the ring. The board crosses the face as the rider links bottom and top turns.
 

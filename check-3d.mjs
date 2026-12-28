@@ -20,7 +20,7 @@ try{
    constructor(){super();window.testCoach=this}
   }
  })
- await page.goto(process.env.TURN_URL||'http://localhost:5173')
+ await page.goto(process.env.RAILFLOW_URL||'http://localhost:5173')
  await page.waitForSelector('#steps button')
  assert.match(await page.innerText('#view'),/Chase/)
  await page.click('#sound')

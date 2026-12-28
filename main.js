@@ -18,11 +18,17 @@ const topTurn=[
 let down=false,phases=bottom
 const canvas=$('#pool')
 function preference(key,fallback){
- try{return localStorage.getItem('turn.'+key)??fallback}
+ try{
+  const saved=localStorage.getItem('railflow.'+key)
+  if(saved!==null)return saved
+  const previous=localStorage.getItem('turn.'+key)
+  if(previous!==null)savePreference(key,previous)
+  return previous??fallback
+ }
  catch{return fallback}
 }
 function savePreference(key,value){
- try{localStorage.setItem('turn.'+key,String(value))}
+ try{localStorage.setItem('railflow.'+key,String(value))}
  catch{/* Practice still works when browser storage is disabled. */}
 }
 // Preserve the playback pace selected before the 1× speed was introduced.

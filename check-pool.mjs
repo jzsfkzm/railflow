@@ -23,7 +23,7 @@ for(const gpu of [true,false]){
    })
   })
  },gpu)
- await p.goto(process.env.TURN_URL||'http://localhost:5173')
+ await p.goto(process.env.RAILFLOW_URL||'http://localhost:5173')
  await p.waitForFunction(()=>window.water&&document.querySelector('#time').innerText)
  if(gpu)await p.waitForFunction(()=>water.geometry!==first,null,{timeout:20000})
  else assert.ok(await p.evaluate(()=>water.geometry===first))
