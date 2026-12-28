@@ -103,7 +103,7 @@ function diagram(svg,top,deckPoint,fins=[]){
    path(shins[i],[foot.position,knee.position])
    path(thighs[i],[knee.position,lower[i]])
    dot(knees[i],knee.position)
-   const tip=extremity(s.finger,0,1,0)
+   const tip=extremity(s.finger,0,1,0).lerp(hand.position,.40)
    path(outlines[i],[shoulder.position,elbow.position,hand.position,tip])
    path(arms[i],[shoulder.position,elbow.position,hand.position])
    dot(elbows[i],elbow.position)
