@@ -224,7 +224,7 @@ function course(progress){
 }
 // Keep world travel independent of the two-turn lesson clock.
 let completedPairs=0
-let view=0
+let view=cameras.indexOf('Deck')
 $('#view').onclick=e=>{
  view=(view+1)%cameras.length
  e.currentTarget.textContent=cameras[view]+' ↻'

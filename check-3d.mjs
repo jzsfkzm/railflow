@@ -22,13 +22,17 @@ try{
  })
  await page.goto(process.env.RAILFLOW_URL||'http://localhost:5173')
  await page.waitForSelector('#steps button')
- assert.match(await page.innerText('#view'),/Chase/)
+ assert.match(await page.innerText('#view'),/Deck/)
  await page.click('#sound')
  await page.waitForFunction(()=>window.testCoach.currentTime>0 && !window.testCoach.paused,null,{timeout:4000})
  assert.match(await page.evaluate(()=>window.testCoach.src),/right.mp3$/)
  await page.click('#sound')
  assert.ok(await page.evaluate(()=>window.testCoach.paused))
  assert.deepEqual(await page.locator('[data-wave]').allTextContents(),['Right','Left'])
+ for(const name of ['Arena','Chase']){
+  await page.click('#view')
+  assert.match(await page.innerText('#view'),new RegExp(name))
+ }
  let mount
  // Compare rendered SVG landmarks to the actual Three.js objects, with
  // no test-only data or alternate animation path in the application.
@@ -139,7 +143,7 @@ try{
    assert.doesNotMatch(await page.innerText('.metrics'),/NaN|—/)
   }
  }
- for(const name of ['Side','Above','Deck','Arena','Chase']){
+ for(const name of ['Side','Above','Deck']){
   await page.click('#view')
   assert.match(await page.innerText('#view'),new RegExp(name))
  }
