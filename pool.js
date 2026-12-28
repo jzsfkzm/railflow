@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {inner,outer,paddleFrame,lastFrame,resetFrames} from './wavemaker.js'
-import {lane,courseFor,run} from './line.js'
+import {lane,courseFor,run,turnLead} from './line.js'
 import recorded from './pool-samples.json' with {type:'json'}
 import {riderPose} from './rider.js'
 
@@ -88,7 +88,9 @@ export function boardPose(frame,u,dir,face){
  const rotation=surfaceRotation.clone().multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),roll))
  const counter=rotation.clone().invert()
  const vertical=new T.Vector3(0,1,0).applyQuaternion(counter)
- const aim=path(u+.66).sub(p).applyQuaternion(counter)
+ // Look along the upcoming line before the arms start to sweep.
+ const sight=u+turnLead.head
+ const aim=path(sight+.66).sub(path(sight)).applyQuaternion(counter)
  const body=riderPose(u,dir,face,vertical,aim,frame.rideLine)
  return {surfaceRotation,roll,rotation,vertical,body,position:p.clone().addScaledVector(normal,.035)}
 }

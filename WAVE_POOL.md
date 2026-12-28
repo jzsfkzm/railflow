@@ -16,12 +16,13 @@ The app begins with a recorded run and uses the new GPU result when ready. Brows
 
 ## Rider movement
 
-Regular on a left is the reference ride. The front knee takes the drop, the hips move back and the rear knee folds as the heel-side rail engages. Both legs extend up the face. As the board rises under the rider, the knees fold once, with more bend in the rear leg. The arms open through the pivot and the legs lengthen gradually as the nose drops. The rear heel can lift around the ball of the foot without moving the toes across the deck.
+Regular on a left is the reference ride. The rider looks toward the exit first. The shoulders and arms turn together, followed by the hips and finally the board. At 1× the sightline samples the path 832 milliseconds ahead. Shoulder and arm rotation leads the board by 320 milliseconds and hip pressure by 128 milliseconds. On the backside bottom turn the rider opens the whole body, then unwinds up the face. On the frontside top turn the rider winds up toward the nose. Both hands sweep in one wide arc toward the tail. The elbows bend outward to clear the ribs. The rear heel pivots around the ball of the foot without moving the toes across the deck.
 
 The turn labels follow the halfway point of the wave. On regular-left and goofy-right descents the rider engages the heel rail earlier. The nose points across the face as the tail slides downhill, reaching about 8.6 degrees of sideslip before straightening at the trough. The other rail changes pass through neutral at half height. Shoulders and hip pressure lead the board. Lateral lean peaks at the crest and trough, passing through neutral at the rail change. The deck follows 70% of the local pitch while retaining the full rail angle. The animation uses one shared pose calculation. Switching the wave swaps heel and toe engagement. Switching both stance and wave reflects the joints across the stringer while keeping the lead and trailing legs in their respective roles.
 
 The timing and joint angles are animation choices. The references below informed the sequence of movements.
 
+- [Linked surfskate turns, 0:49.5–0:52](https://www.youtube.com/watch?v=1Fpfl0vgALo&t=49s) show the rider folding toward the deck, rising with an arm sweep, then sitting back into the opposite turn. The animation uses this timing with the existing wave path.
 - [Surfskate demonstration, 0:29–0:31](https://www.youtube.com/shorts/IptyuohUHFY) shows the rider looking ahead and opening the arms through one compact pivot. This informs body timing only.
 - [Barton Lynch’s backside bottom turn, 0:50–0:53](https://www.youtube.com/watch?v=Y2-Trj7GblI&t=50s) shows compression at the trough and extension as the nose rises.
 - [Frontside top turn, 1:17–1:29](https://www.youtube.com/watch?v=8uol3s8a7t8&t=77s) shows the board reaching away beneath the front leg before the knees flex again.

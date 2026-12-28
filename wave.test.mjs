@@ -129,6 +129,24 @@ test('Rail pressure and heading change continuously through both transitions',()
  }
 })
 
+test('Gaze, shoulders, hips and rail reach their turn angles in order',()=>{
+ for(const dir of [-1,1])for(const face of [-1,1])for(const apex of [.5,1.5]){
+  // Measure the actual deck-relative rotations through the wind-up.
+  const peaks=[-Infinity,-Infinity,-Infinity,-Infinity],times=[]
+  for(let i=-80;i<=4;i++){
+   const u=apex+i/200
+   const {body,roll}=boardPose(ridingFrame(height,u,dir),u,dir,face)
+   const gaze=body.right.clone().cross(body.headUp).applyAxisAngle(body.right,-body.pitch)
+   const yaw=axis=>Math.atan2(-face*axis.z,axis.x)
+   const angles=[Math.abs(Math.atan2(gaze.z,gaze.x)),yaw(body.shoulderAxis),yaw(body.hipAxis),Math.abs(roll)]
+   angles.forEach((angle,j)=>{
+    if(angle>peaks[j]){peaks[j]=angle;times[j]=i}
+   })
+  }
+  assert.ok(times.every((t,j)=>!j||t>times[j-1]),`Turn at ${apex}, ${dir}/${face} peaked at ${times}`)
+ }
+})
+
 test('Hip pressure leads and lateral lean peaks exactly at each board reversal',()=>{
  for(const dir of [-1,1])for(const face of [-1,1])for(const apex of [.5,1.5]){
   const peaks=[0,0,0],times=[]
@@ -237,18 +255,62 @@ test('Bottom-turn shoulders sweep smoothly in both board and world space',()=>{
  }
 })
 
-test('The rider stays low through the drop and into the next bottom turn',()=>{
- const {compression:high}=rideStance(.88,rideLine)
- for(const u of [1.75,1.9,1.9999,2,2.1]){
-  const {compression,descent}=rideStance(u,rideLine)
-  assert.ok(compression>high+.38 && descent>.9)
- }
+test('The rider extends between carves and loads the next turn across the seam',()=>{
+ const compression=u=>rideStance(u,rideLine).compression
+ assert.ok(compression(1.48)-compression(1.9)>.38)
+ assert.ok(compression(.42)-compression(1.9)>.6)
+ assert.ok(compression(1.9)>compression(.83))
  const before=rideStance(2-1e-5,rideLine),after=rideStance(2+1e-5,rideLine)
  // The bottom-turn load is already building at the loop seam.
  const seam=rideStance(0,rideLine).compression
  assert.ok(before.compression<seam && seam<after.compression)
  assert.ok(Math.abs(before.compression+after.compression-2*seam)<1e-8)
  assert.ok(Math.abs(before.descent-after.descent)<1e-6)
+})
+
+test('Frontside sweeps nose to tail once and backside rotates and unwinds',()=>{
+ for(const dir of [-1,1])for(const face of [-1,1]){
+  const pose=u=>boardPose(ridingFrame(height,u,dir),u,dir,face).body
+  const front=dir===face?1.5:.5,back=2-front
+  for(const apex of [front,back]){
+   const low=pose(apex),exit=pose(apex+.32)
+   assert.ok(exit.hip.y-low.hip.y>.14)
+   assert.ok(low.limbs[0].heel-exit.limbs[0].heel>.15)
+  }
+  let previous=Infinity
+  for(let i=-64;i<=12;i++){
+   const [rear,lead]=pose(front+i/200).limbs
+   const center=(rear.hand.x+lead.hand.x)/2
+   assert.ok(center<previous)
+   assert.ok(rear.hand.distanceTo(lead.hand)>.62)
+   if(i===-64)assert.ok(center>.45)
+   previous=center
+  }
+  assert.ok(previous<0)
+  for(const axis of ['shoulderAxis','hipAxis']){
+   const yaw=u=>Math.atan2(-face*pose(u)[axis].z,pose(u)[axis].x)
+   assert.ok(yaw(back)>yaw(back-.48)+.42)
+   assert.ok(yaw(back)>yaw(back+.48)+.42)
+  }
+ }
+})
+
+test('Arms clear the torso throughout the stroke, including the return',()=>{
+ for(const dir of [-1,1])for(const face of [-1,1])for(let i=0;i<400;i++){
+  const u=i/200
+  const {body}=boardPose(ridingFrame(height,u,dir),u,dir,face)
+  for(const {shoulder,elbow,hand,fingers} of body.limbs){
+   const tip=hand.clone().addScaledVector(fingers,.13)
+   // Exclude the socket, where the upper arm joins the shoulder.
+   for(const [a,b,start] of [[shoulder,elbow,5],[elbow,hand,0],[hand,tip,0]]){
+    for(let j=start;j<=10;j++){
+     const point=a.clone().lerp(b,j/10).sub(body.hip)
+     const along=Math.min(.46,Math.max(-.05,point.dot(body.torsoUp)))
+     assert.ok(point.addScaledVector(body.torsoUp,-along).length()>.23)
+    }
+   }
+  }
+ }
 })
 
 test('Head, shoulders and hips follow one rise and fall per lap of the ride cycle',()=>{
