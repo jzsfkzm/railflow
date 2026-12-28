@@ -23,6 +23,10 @@ try{
  await page.goto(process.env.RAILFLOW_URL||'http://localhost:5173')
  await page.waitForSelector('#steps button')
  assert.match(await page.innerText('#view'),/Deck/)
+ const selectedSpeed=()=>page.locator('#speed [aria-pressed=true]').innerText()
+ assert.equal(await selectedSpeed(),'1×')
+ assert.equal(await page.innerText('#duration'),'0:06.4')
+ await page.click('[data-speed="0.25"]')
  await page.click('#sound')
  await page.waitForFunction(()=>window.testCoach.currentTime>0 && !window.testCoach.paused,null,{timeout:4000})
  assert.match(await page.evaluate(()=>window.testCoach.src),/right.mp3$/)
@@ -147,7 +151,6 @@ try{
   await page.click('#view')
   assert.match(await page.innerText('#view'),new RegExp(name))
  }
- const selectedSpeed=()=>page.locator('#speed [aria-pressed=true]').innerText()
  assert.equal(await selectedSpeed(),'0.25×')
  assert.equal(await page.innerText('#duration'),'0:25.6')
  await page.click('[data-speed="1"]')

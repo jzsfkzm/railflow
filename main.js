@@ -32,9 +32,9 @@ function savePreference(key,value){
  catch{/* Practice still works when browser storage is disabled. */}
 }
 // Preserve the playback pace selected before the 1× speed was introduced.
-const legacySpeed=preference('speed','0.5')
-const storedRate=Number(preference('playbackRate',Number(legacySpeed)/2))
-let rate=[.25,.5,1].includes(storedRate)?storedRate:.25
+const legacySpeed=preference('speed')
+const storedRate=Number(preference('playbackRate',legacySpeed===undefined?1:Number(legacySpeed)/2))
+let rate=[.25,.5,1].includes(storedRate)?storedRate:1
 // Keep the seek bar in lesson units so the same positions select the
 // same poses at every speed. A full-speed phase now takes 800 ms.
 const tempo=1.25
