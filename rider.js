@@ -30,28 +30,26 @@ function hinge(start,end,bend,a,b){
   .addScaledVector(bend.projectOnPlane(axis).normalize(),out)
 }
 
-// A scythe stroke travels nose to tail along the toe rail. The hands
-// follow the same arc, separated along its tangent like two grips.
-function arm(k,neck,shoulderAxis,front,torsoUp,vertical,turn,sweep,stroke){
- const lead=k>0
+// One periodic arc carries both hands down through the toe-side sweep
+// and back up into the wide heel-side reach. Work relative to the neck
+// so the hands ride the crouch without an extra lift at the rail change.
+function arm(k,neck,shoulderAxis,front,torsoUp,vertical,stroke){
  const shoulder=neck.clone().addScaledVector(shoulderAxis,.174*k)
- const open=Math.max(0,-turn)
- const reach=shoulderAxis.clone().multiplyScalar(k*(.35+.14*open))
-  .addScaledVector(front,.18+.14*open)
-  .addScaledVector(vertical,-.26+.16*open+(lead?.10:-.10)*sweep)
- reach.x+=lead?.12:.16*open
- reach.setLength(.47+.055*open)
- const {angle,weight}=stroke
- const target=V(neck.x+.48*sin(angle)+k*.38*cos(angle),
-   neck.y-.31+.09*sin(angle)**2-.035*k,
-   neck.z+.10+.32*cos(angle)-k*.31*sin(angle))
- reach.lerp(target.sub(shoulder),weight)
+ const {angle,open}=stroke
+ const reach=V(.51*sin(angle)+k*.38*cos(angle),
+   -.35-.035*k,
+   .10+.32*cos(angle)-k*.31*sin(angle))
+ reach.lerp(V(.46,.11,-k*.55),open)
+ reach.addScaledVector(shoulderAxis,-.174*k)
  // Work in the rotating chest frame. Keep the wrist in front of
  // the ribs and bend each elbow outward as its hand crosses the chest.
  const outward=torsoUp.clone().cross(front).normalize().multiplyScalar(k)
  function clearance(axis,limit){
   const gap=limit-reach.dot(axis)
-  reach.addScaledVector(axis,.5*(gap+Math.hypot(gap,.05)))
+  // Clear the ribs mostly sideways to avoid lifting the hand twice.
+  const correction=axis.clone()
+  correction.y*=.15
+  reach.addScaledVector(correction,.5*(gap+Math.hypot(gap,.10))/correction.dot(axis))
  }
  clearance(front,.21)
  clearance(outward,.11)
@@ -108,7 +106,7 @@ function basePose(u,nose,vertical,aim,rideLine){
  const pose=rotation(nose,shoulders,load)
  const twist=pose.twist-.66*strokeAt(beat-Math.PI*shoulderLead)
  const yaw=pose.yaw-1.22*strokeAt(beat)
- const stroke={angle:-1.42*sin(beat),weight:MathUtils.smootherstep(cos(beat),-.50,.96)}
+ const stroke={angle:-1.42*sin(beat),open:.5-.5*cos(beat)}
  // The front leg receives the drop. Move the load aft only as the
  // board approaches the trough, so the knees flex in sequence.
  const frontLoad=Math.max(0,pressure(u+.19))
@@ -172,16 +170,12 @@ function basePose(u,nose,vertical,aim,rideLine){
  const right=headUp.clone().cross(V(sin(gaze),0,cos(gaze))).normalize()
  const target=aim.clone().addScaledVector(vertical,.48).sub(head).normalize()
  const pitch=clamp(Math.asin(target.dot(headUp)),-.52,.31)
- // Offset each arm independently relative to the chest and pelvis.
- const armPhase=u+shoulderLead
- const sweep=pressure(armPhase+.12)-pressure(armPhase-.06)
  const limbs=legs.map(({k,ankle,offset,heel,footYaw})=>{
   const joint=hip.clone().add(offset)
   const tuck=.12+.40*compression+.055*descent+.23*pivot+.18*Math.max(0,-rail)
   const bend=V(k>0?.55+.62*compression-.22*rail+.09*pivot:tuck,0,1)
-  const arms=-nose*pressure(armPhase)
   const knee=hinge(joint,ankle,bend,.456,.427)
-  return {joint,knee,ankle,heel,footYaw,...arm(k,neck,shoulderAxis,front,torsoUp,vertical,arms,sweep,stroke)}
+  return {joint,knee,ankle,heel,footYaw,...arm(k,neck,shoulderAxis,front,torsoUp,vertical,stroke)}
  })
  return {hip,neck,hipAxis,shoulderAxis,torsoUp,fold,head,headUp,right,pitch,limbs}
 }

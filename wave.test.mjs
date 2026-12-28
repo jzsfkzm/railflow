@@ -295,6 +295,31 @@ test('Frontside sweeps nose to tail once and backside rotates and unwinds',()=>{
  }
 })
 
+test('Arms lower and rise in one smooth cycle across both rail changes',()=>{
+ const fps=60,frames=3.2*fps
+ for(const dir of [-1,1])for(const face of [-1,1]){
+  const front=dir===face?1.5:.5
+  const cycle=Array.from({length:2*frames},(_,i)=>{
+   const u=front+i/frames
+   return boardPose(ridingFrame(height,u,dir),u,dir,face).body
+  })
+  for(const k of [0,1]){
+   // Remove the crouch to measure the arm swing alone.
+   const relative=(body,key)=>body.limbs[k][key].clone().sub(body.neck)
+   assert.ok(relative(cycle[frames],'hand').y-relative(cycle[0],'hand').y>.3)
+   for(const key of ['hand','elbow']){
+    const points=cycle.map(body=>relative(body,key))
+    for(const [i,p] of points.entries()){
+     const before=points[(i+points.length-1)%points.length]
+     const after=points[(i+1)%points.length]
+     const acceleration=before.clone().add(after).addScaledVector(p,-2).length()*fps**2
+     assert.ok(acceleration<5,`${key} acceleration reached ${acceleration} m/s² at frame ${i}`)
+    }
+   }
+  }
+ }
+})
+
 test('Arms clear the torso throughout the stroke, including the return',()=>{
  for(const dir of [-1,1])for(const face of [-1,1])for(let i=0;i<400;i++){
   const u=i/200
