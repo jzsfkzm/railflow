@@ -5,7 +5,7 @@
   "main": "index.js",
   "scripts": {
     "simulate:pool": "node scripts/simulate-pool.mjs",
-    "test": "node --test wave.test.mjs",
+    "test": "node --test wave.test.mjs scripts/release-notes.test.mjs",
     "dev": "vite",
     "build": "vite build"
   },

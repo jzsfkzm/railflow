@@ -1,0 +1,92 @@
+name: Deploy Railflow
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: railflow-production
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: package.json
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: railflow
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+          overwrite: true
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: railflow
+          path: dist
+      - name: Publish assets first and replace the entry page last
+        env:
+          DEPLOY_KEY: ${{ secrets.RAILFLOW_DEPLOY_KEY }}
+        shell: bash
+        run: |
+          test -s dist/index.html
+          test -n "$DEPLOY_KEY" || { echo "::error::Missing RAILFLOW_DEPLOY_KEY"; exit 1; }
+          keydir=$(mktemp -d)
+          trap 'rm -rf "$keydir"' EXIT
+          printf '%s\n' "$DEPLOY_KEY" > "$keydir/key"
+          unset DEPLOY_KEY
+          chmod 600 "$keydir/key"
+          echo 'railflow.rambutan.hu ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICsjT+keo21l1DXgJktf++O8cqPoUkWHyuz/ne0tjv0h' > "$keydir/hosts"
+          export RSYNC_RSH="ssh -i $keydir/key -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$keydir/hosts"
+          rsync -rc --exclude=/index.html dist/ joco@railflow.rambutan.hu:./
+          rsync -c dist/index.html joco@railflow.rambutan.hu:./
+      - name: Verify the live page and bundles
+        shell: bash
+        run: |
+          for file in dist/index.html dist/assets/*.js dist/assets/*.css; do
+            path=${file#dist/}
+            curl -fsS --retry 3 --max-time 30 "https://railflow.rambutan.hu/${path#index.html}" | cmp - "$file"
+          done
+
+  release:
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Tag the deployed commit and publish its changelog
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          tag=$(node scripts/release-notes.mjs --tag)
+          if git rev-parse --verify --quiet "refs/tags/$tag" >/dev/null; then
+            test "$(git rev-list -1 "$tag")" = "$GITHUB_SHA"
+            if gh release view "$tag" >/dev/null 2>&1; then exit 0; fi
+          fi
+          node scripts/release-notes.mjs > "$RUNNER_TEMP/notes.md"
+          gh release create "$tag" --target "$GITHUB_SHA" --title "Railflow $tag" --notes-file "$RUNNER_TEMP/notes.md"
