@@ -13,8 +13,8 @@ function rotation(nose,shoulders,hips){
  const chest=nose*shoulders
  const pelvis=nose*hips
  return {
-  yaw:.73+.80*chest+.36*chest**2,
-  twist:.36+.54*pelvis+.26*pelvis**2
+  yaw:.73+.80*chest+.36*chest**2+.09*Math.max(0,chest)**2,
+  twist:.36+.54*pelvis+.26*pelvis**2+.065*Math.max(0,pelvis)**2
  }
 }
 
@@ -33,13 +33,19 @@ function hinge(start,end,bend,a,b){
 // One periodic arc carries both hands down through the toe-side sweep
 // and back up into the wide heel-side reach. Work relative to the neck
 // so the hands ride the crouch without an extra lift at the rail change.
-function arm(k,neck,shoulderAxis,front,torsoUp,vertical,stroke){
+function arm(k,neck,shoulderAxis,front,torsoUp,vertical,beat){
  const shoulder=neck.clone().addScaledVector(shoulderAxis,.174*k)
- const {angle,open}=stroke
+ // The rear hand follows the lead arm by up to 160 ms at 1×.
+ const phase=k<0?beat-Math.PI*.05*(.5-.5*cos(beat))**2:beat
+ const angle=-1.42*sin(phase),open=.5-.5*cos(phase)
  const reach=V(.51*sin(angle)+k*.38*cos(angle),
    -.35-.035*k,
    .10+.32*cos(angle)-k*.31*sin(angle))
- reach.lerp(V(.46,.11,-k*.55),open)
+ reach.lerp(V(.46,.11,-k*(.55+.075*open**2)),open)
+ // On the heel side, draw the rear wrist toward the lead hand
+ // while the elbow stays outside the ribs.
+ const tuck=k<0?open**3:0
+ reach.z-=.40*tuck
  reach.addScaledVector(shoulderAxis,-.174*k)
  // Work in the rotating chest frame. Keep the wrist in front of
  // the ribs and bend each elbow outward as its hand crosses the chest.
@@ -52,12 +58,12 @@ function arm(k,neck,shoulderAxis,front,torsoUp,vertical,stroke){
   reach.addScaledVector(correction,.5*(gap+Math.hypot(gap,.10))/correction.dot(axis))
  }
  clearance(front,.21)
- clearance(outward,.11)
+ clearance(outward,.11-.21*tuck)
  const span=reach.length()
  const length=.31+.5*(Math.hypot(span-.31,.065)-Math.hypot(span-.565,.065)+.255)
- const hand=shoulder.clone().add(reach.setLength(length))
+ const hand=shoulder.clone().add(reach.setLength(length-.095*tuck))
  const pole=outward.clone().multiplyScalar(1.25)
-  .addScaledVector(torsoUp,-.53).addScaledVector(front,-.63)
+  .addScaledVector(torsoUp,-.53-1.25*tuck).addScaledVector(front,-.63)
  const elbow=hinge(shoulder,hand,pole,.31,.275)
  const fingers=hand.clone().sub(elbow).normalize().addScaledVector(vertical,-.26).normalize()
  return {shoulder,elbow,hand,fingers}
@@ -106,24 +112,24 @@ function basePose(u,nose,vertical,aim,rideLine){
  const pose=rotation(nose,shoulders,load)
  const twist=pose.twist-.66*strokeAt(beat-Math.PI*shoulderLead)
  const yaw=pose.yaw-1.22*strokeAt(beat)
- const stroke={angle:-1.42*sin(beat),open:.5-.5*cos(beat)}
  // The front leg receives the drop. Move the load aft only as the
  // board approaches the trough, so the knees flex in sequence.
  const frontLoad=Math.max(0,pressure(u+.19))
  const frontside=Math.max(0,-nose*torso)**2
- const open=Math.max(0,nose*torso)**2
+ const backside=Math.max(0,nose*torso)**2
  const drive=1-compression
  const balance=vertical.clone().sub(up)
  // Sink over the fins under load and drive forward as the rail releases.
  // Keep the extra depth in the carve so the drop stays relatively tall.
- const hip=V(-.034+shift*1.15+.088*frontLoad-.061*Math.max(0,load)**3,.933-.35*compression-.068*compression**2,
+ const heelLoad=Math.max(0,nose*load)**2
+ const hip=V(-.034+shift*1.15+.088*frontLoad-.061*Math.max(0,load)**3,.933-.35*compression-.068*compression**2-.024*heelLoad*(2-heelLoad),
    .077*rail-.116*compression+.047*frontLoad)
  hip.addScaledVector(balance,lerp(.095,.045,descent))
  // The shoulders anticipate the switch. Bank tracks the board itself,
  // passing upright at the rail change and peaking at each reversal.
  const fold=rideStance(u+.045,rideLine).compression
- const bank=-nose*torso*(.62-.13*torso)+.05*frontside
- const flex=.12+.055*descent+.35*fold+.19*fold*sin(yaw)+.10*pivot-.19*open
+ const bank=-nose*torso*(.62-.13*torso)+.05*frontside-.055*backside
+ const flex=.12+.055*descent+.35*fold+.19*fold*sin(yaw)+.10*pivot-.19*backside
  const pitchBalance=.54*Math.asin(clamp(vertical.x,-1,1))
  const across=V(0,-vertical.z,vertical.y).normalize()
  const forward=vertical.clone().cross(across)
@@ -131,10 +137,10 @@ function basePose(u,nose,vertical,aim,rideLine){
   .addScaledVector(across,sin(bank)).addScaledVector(forward,Math.tan(flex-pitchBalance)).normalize()
  // Carry the shoulders through the lean without distorting chest yaw.
  const shoulderAxis=lateral(yaw).applyQuaternion(new Quaternion().setFromUnitVectors(up,torsoUp))
- shoulderAxis.applyAxisAngle(torsoUp,.21*rail+.11*(drive-descent)+.30*open)
+ shoulderAxis.applyAxisAngle(torsoUp,.21*rail+.11*(drive-descent)+.30*backside)
  // Let the shoulders unwind with the pelvis rather than lifting a hand overhead.
  const chestForward=shoulderAxis.clone().cross(torsoUp).normalize()
- shoulderAxis.applyAxisAngle(chestForward,.08*rail+.12*open)
+ shoulderAxis.applyAxisAngle(chestForward,.08*rail+.12*backside)
  const hipNormal=vertical.clone().lerp(up,.84+.1*descent)
  hipNormal.x+=.23*frontLoad+.12*load-.08*descent+.18*shift-.3*pivot
  const hipAxis=lateral(twist).projectOnPlane(hipNormal.normalize()).normalize()
@@ -175,7 +181,7 @@ function basePose(u,nose,vertical,aim,rideLine){
   const tuck=.12+.40*compression+.055*descent+.23*pivot+.18*Math.max(0,-rail)
   const bend=V(k>0?.55+.62*compression-.22*rail+.09*pivot:tuck,0,1)
   const knee=hinge(joint,ankle,bend,.456,.427)
-  return {joint,knee,ankle,heel,footYaw,...arm(k,neck,shoulderAxis,front,torsoUp,vertical,stroke)}
+  return {joint,knee,ankle,heel,footYaw,...arm(k,neck,shoulderAxis,front,torsoUp,vertical,beat)}
  })
  return {hip,neck,hipAxis,shoulderAxis,torsoUp,fold,head,headUp,right,pitch,limbs}
 }

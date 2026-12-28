@@ -287,6 +287,13 @@ test('Frontside sweeps nose to tail once and backside rotates and unwinds',()=>{
    previous=center
   }
   assert.ok(previous<0)
+  // At the heel-side apex the rear elbow folds as the lead arm reaches.
+  const [rear,lead]=pose(back).limbs
+  const flex=({shoulder,elbow,hand})=>Math.PI-shoulder.clone().sub(elbow).angleTo(hand.clone().sub(elbow))
+  assert.ok(flex(rear)>1.1 && flex(rear)>flex(lead)+.5)
+  const forearm=rear.hand.clone().sub(rear.elbow).normalize()
+  const towardLead=lead.hand.clone().sub(rear.elbow).normalize()
+  assert.ok(forearm.dot(towardLead)>.65)
   for(const axis of ['shoulderAxis','hipAxis']){
    const yaw=u=>Math.atan2(-face*pose(u)[axis].z,pose(u)[axis].x)
    assert.ok(yaw(back)>yaw(back-.48)+.42)
