@@ -260,27 +260,42 @@ plug.position.copy(deckPoint(3,6))
 const cordPath=new T.CatmullRomCurve3([V(),V(1,0,0)])
 const cord=mesh(board,new T.TubeGeometry(cordPath,48,.009,6,false),0xff6524)
 cord.material.emissive.setHex(0x682000)
-function leash(time,face,elevation){
+function leash(u,face,dir,{elevation,rideLine},vertical){
  const rear=sides[0]
  const ankle=rear.foot.position
  const shin=rear.knee.position.clone().sub(ankle).normalize()
  const band=ankle.clone().addScaledVector(shin,.091)
  cuff(band.clone().addScaledVector(shin,-.034),band.clone().addScaledVector(shin,.034))
- const trail=(x,z)=>{
-  const world=board.localToWorld(V(x,0,z))
-  world.y=elevation(world.x,world.z)+.027
+ // Sample earlier rail loads farther aft so the wake trails the turn
+ // consistently during playback and scrubbing.
+ const time=PI*u
+ const trail=(x,z,lag)=>{
+  const drift=dir*.24*rideLine(u-lag).load
+  const ripple=face*(.078*sin(4*time-12*lag)+.036*sin(9*time-21*lag))
+  const world=board.localToWorld(V(x,0,face*z+(drift+ripple)*Math.min(1,lag*lag*18)))
+  world.y=elevation(world.x,world.z)+.012+.014*sin(6*time-17*lag)
   return board.worldToLocal(world)
  }
- const swing=face*(.085*sin(4*time)+.035*sin(9*time))
+ const start=band.clone().add(V(-.04,0,-face*.021))
+ const slack=T.MathUtils.clamp(.34-start.y,.025,.17)
+ const entry=trail(-1.16,-.32,.08)
+ const edge=V(-.88,.085,-face*(.235+slack*.42))
+ // Let the free span bend toward the water while clearing the tail pad.
+ edge.y=Math.max(.052,.32*entry.y+.045)
+ const sag=start.clone().lerp(edge,.54).addScaledVector(vertical,-.065-.32*slack)
+ sag.z-=face*.065
+ sag.y=Math.max(.065,sag.y)
+ const reach=-1.67-slack*.65+.045*sin(3*time)
  cordPath.points=[
-  band.clone().add(V(-.04,0,-face*.021)),
-  band.clone().add(V(-.19,.045,-face*.13)),
-  V(-.84,.137,-face*.265),
-  trail(-1.18,-face*.29+swing),
-  trail(-1.53,-face*.22+swing),
-  trail(-1.68,-face*.06+swing),
-  trail(-1.49,face*.05+swing*.55),
-  V(-1.15,.095,face*.026),
+  start,
+  start.clone().add(V(-.08,-.012,-face*.075)),
+  sag,edge,entry,
+  trail(-1.44,-.31,.16),
+  trail(reach+.09,-.25,.25),
+  trail(reach,-.105,.29),
+  trail(reach+.07,.04,.26),
+  trail(-1.43,.09,.16),
+  V(-1.13,.061,face*.02),
   plug.position
  ]
  cordPath.updateArcLengths()
@@ -291,7 +306,7 @@ export function ride(w,h,u,pose,view){
  if(surface.width!==Math.round(w*1.5)||surface.height!==Math.round(h*1.5))renderer.setSize(Math.round(w*1.5),Math.round(h*1.5),false)
  const {nose:dir,face}=pose,time=PI*u
  const frame=ridingFrame(pool.height,u,dir)
- const {p,angle,elevation}=frame
+ const {p,angle}=frame
  // Work in the moving paddle's frame so the sampled mesh stays on the GPU.
  advance(angle,dir)
  const poseOnWater=boardPose(frame,u,dir,face)
@@ -326,7 +341,7 @@ export function ride(w,h,u,pose,view){
   fitSegment(s.upper,shoulder,elbow)
   fitSegment(s.fore,elbow,hand)
  }
- leash(time,face,elevation)
+ leash(u,face,dir,frame,vertical)
  const camera=view==='Chase'?chase:overview
  camera.aspect=w/h
  if(camera===overview){

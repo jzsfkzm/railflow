@@ -85,16 +85,16 @@ function basePose(u,nose,vertical,aim,rideLine){
  const {compression,descent,shift,pivot}=rideStance(u,rideLine)
  // The shoulders initiate the turn, then the torso banks and the hips
  // transfer pressure to the feet.
- const {pressure}=rideLine
- const torso=rideLine(u).load
+ const pressure=nose>0?rideLine.backsidePressure:rideLine.pressure
+ const torso=nose>0?rideLine.rail(u):rideLine(u).load
  const shoulderLead=.06
  let shoulders=pressure(u+shoulderLead)
  // Open the lead shoulder earlier on the backside drop. Begin the
- // extra rotation at mid-height and rejoin the regular arc at its peak.
- const phase=u-2*Math.floor((u-rideLine.lowerEntry)/2)
+ // extra rotation as the heel rail engages and rejoin the regular arc at its peak.
+ const phase=u-2*Math.floor((u-rideLine.backsideEntry)/2)
  const peak=rideLine.lowerPressurePeak-shoulderLead
- if(nose>0 && phase>rideLine.lowerEntry && phase<peak){
-  const progress=(phase-rideLine.lowerEntry)/(peak-rideLine.lowerEntry)
+ if(nose>0 && phase>rideLine.backsideEntry && phase<peak){
+  const progress=(phase-rideLine.backsideEntry)/(peak-rideLine.backsideEntry)
   const opening=.5-.5*cos(Math.PI*Math.min(1,progress*2))
   shoulders+=.40*opening*(1-shoulders)
  }

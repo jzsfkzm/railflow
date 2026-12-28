@@ -49,6 +49,7 @@ for(const gpu of [true,false]){
  assert.deepEqual(samples[2],samples[0])
  // Check the foam shader's contact depths and the visible rail droplets
  // together, without counting spray from the breaking wave.
+ await p.click('[data-stance=regular]')
  for(const wave of ['right','left']){
   await p.click('[data-wave="'+wave+'"]')
   const contact=await p.evaluate(async()=>{
@@ -81,6 +82,9 @@ for(const gpu of [true,false]){
     const edge=i===0?bottom:1-bottom
     assert.ok(depths[edge]>.03 && depths[1-edge]<0)
     assert.ok(visible>100)
+   }else if(i===3 && wave==='left'){
+    assert.ok(depths[bottom]>.025 && visible>100)
+    assert.ok(wet.includes(.5))
    }else{
     // With less pitch, the nose can skim the climb and the tail can
     // skim the drop. The middle of both rails still clears the water.

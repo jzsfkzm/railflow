@@ -32,6 +32,15 @@ export function courseFor(height){
  function loadAt(climb){
   return climb<a?Math.cos(quarter*climb/a):-Math.cos(quarter*(1-climb)/b)
  }
+ // Set the downhill edge before the path curves back up. Fade the
+ // advance to zero at both reversals, leaving the climb unchanged.
+ function drift(u){
+  const drop=u-1.5-2*Math.floor((u-1.5)/2)
+  return drop<1?Math.sin(Math.PI*drop)**2:0
+ }
+ function rail(u){
+  return loadAt(progress(u+.12*drift(u)))
+ }
  function pressure(u){
   return loadAt(progress(u+boardDelay))
  }
@@ -45,11 +54,22 @@ export function courseFor(height){
   const radialSpeed=(t<.5||t>1.5?1:-1)*quarter*(entry+exit)*slope*radius
   return {along:run*u,across:radius-lane,load,radialSpeed}
  }
+ course.backsidePressure=u=>rail(u+boardDelay)
+ course.rail=rail
+ course.drift=drift
  course.pressure=pressure
  // Align both lesson starts with the measured mid-height
  // climb crossings. Blend their offsets smoothly across the loop so
  // moving into a new lesson never causes a jump in board velocity.
  course.lowerEntry=.5-a
+ // At the rail change the advanced phase reaches the normal entry.
+ let lo=course.lowerEntry-.12,hi=course.lowerEntry
+ for(let i=0;i<32;i++){
+  const mid=(lo+hi)/2
+  if(rail(mid)<0)lo=mid
+  else hi=mid
+ }
+ course.backsideEntry=(lo+hi)/2
  const upperEntry=1.5-b
  course.lessonPhase=t=>{
   const blend=(1-Math.cos(Math.PI*t))/2

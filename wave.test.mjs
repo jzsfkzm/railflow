@@ -116,11 +116,12 @@ test('Rail pressure and heading change continuously through both transitions',()
     return forward.z/forward.x
    }
    assert.ok(Math.abs(railLoad(u))<1e-9)
+   const switchAt=dir===face && t!==1?t+rideLine.backsideEntry:u
    for(const side of [-1,1]){
-    const v=u+side/192
+    const v=switchAt+side/192
     const {roll}=boardPose(ridingFrame(height,v,dir),v,dir,face)
     assert.ok(roll*side*dir*(t===1?1:-1)>.003)
-    assert.ok(Math.abs(heading(v)-heading(u))>1e-6)
+    assert.ok(Math.abs(heading(v)-heading(switchAt))>1e-6)
    }
   }
   assert.equal(railLoad(.5),1)
@@ -137,7 +138,7 @@ test('Hip pressure leads and lateral lean peaks exactly at each board reversal',
    const lateral=vertical.clone().set(0,-vertical.z,vertical.y).normalize()
    const lean=Math.atan2(body.torsoUp.dot(lateral),body.torsoUp.dot(vertical))
    const sign=apex===.5?-dir:dir
-   const values=[sign*lean,sign*-dir*rideLine.pressure(u),sign*roll]
+   const values=[sign*lean,sign*-dir*(dir===face?rideLine.backsidePressure:rideLine.pressure)(u),sign*roll]
    values.forEach((value,j)=>{
     if(value>peaks[j]){peaks[j]=value;times[j]=i}
    })
@@ -186,12 +187,31 @@ test('Switching stance and wave mirrors the full rider across the stringer',()=>
  }
 })
 
-test('Backside lead shoulder opens early from mid-height on the descent',()=>{
+test('Backside descent engages the heel rail and slips downhill before mid-height',async()=>{
+ const {createRailContacts}=await import('./board.js')
+ const sample=createRailContacts()
  for(const dir of [-1,1]){
-  const entry=rideLine.lowerEntry
+  const frame=ridingFrame(height,1.97,dir)
+  const pose=boardPose(frame,1.97,dir,dir)
+  const [heel,toe]=dir===1?sample(frame.elevation,pose):sample(frame.elevation,pose).slice().reverse()
+  assert.ok(heel[15].depth>.02 && toe[15].depth<0)
+  const nose=frame.forward.clone().set(1,0,0).applyQuaternion(pose.rotation)
+  assert.ok(Math.atan2(frame.forward.z,dir*frame.forward.x)-Math.atan2(nose.z,dir*nose.x)>.12)
+  for(const u of [.5,1,1.5,2.5]){
+   const f=ridingFrame(height,u,dir)
+   const {rotation}=boardPose(f,u,dir,dir)
+   nose.set(1,0,0).applyQuaternion(rotation)
+   assert.ok(Math.abs(nose.x*f.forward.z-nose.z*f.forward.x)<1e-9)
+  }
+ }
+})
+
+test('Backside lead shoulder opens with the early rail change',()=>{
+ for(const dir of [-1,1]){
+  const entry=rideLine.backsideEntry
   const low=ridingFrame(height,.5,dir).p.y,high=ridingFrame(height,1.5,dir).p.y
   const start=ridingFrame(height,entry,dir)
-  assert.ok(Math.abs((start.p.y-low)/(high-low)-.5)<1e-8)
+  assert.ok((start.p.y-low)/(high-low)>.65)
   const before=boardPose(start,entry,dir,dir).body
   const u=entry+.08
   const after=boardPose(ridingFrame(height,u,dir),u,dir,dir).body

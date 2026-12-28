@@ -79,7 +79,12 @@ export function boardPose(frame,u,dir,face){
  // local slope's pitch. Rotate around the horizontal transverse axis.
  const transverse=new T.Vector3(-forward.z,0,forward.x).normalize()
  surfaceRotation.premultiply(new T.Quaternion().setFromAxisAngle(transverse,-.30*Math.asin(forward.y)))
- const roll=-dir*.44*frame.load
+ // Turn the nose across the face while the wake follows travel. The
+ // tail slips downhill until the fins regain their line at the trough.
+ const backside=dir===face
+ const slip=backside?dir*.15*frame.rideLine.drift(u):0
+ surfaceRotation.premultiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),slip))
+ const roll=-dir*.44*(backside?frame.rideLine.rail(u):frame.load)
  const rotation=surfaceRotation.clone().multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),roll))
  const counter=rotation.clone().invert()
  const vertical=new T.Vector3(0,1,0).applyQuaternion(counter)
